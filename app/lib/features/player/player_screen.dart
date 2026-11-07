@@ -96,6 +96,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   /// viewer moving the slider, or muting — is remembered.
   double? _volumeWritten;
 
+  /// The level the speaker button goes back to when it unmutes.
+  ///
+  /// Muting is a volume of zero, and the player writes every volume it reports
+  /// back to the settings — including that zero — so the level before the click
+  /// cannot be read from there afterwards. It is remembered here instead.
+  double _audibleVolume = 0;
+
   @override
   void initState() {
     super.initState();
@@ -294,6 +301,26 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
     _showOverlay();
   }
 
+  /// Mutes playback, or comes back to the level it was muted from.
+  ///
+  /// The settings cannot supply that level: the zero a mute produces is written
+  /// back to them like any other volume, so the last audible one is kept in
+  /// [_audibleVolume]. A stream that opened muted has no such level yet, and
+  /// unmutes to the configured default.
+  void _toggleMute() {
+    final bloc = _bloc;
+    if (bloc == null) return;
+    final volume = bloc.state.volume;
+    if (volume > 0) {
+      _audibleVolume = volume;
+      bloc.add(const PlayerVolumeSet(0));
+    } else {
+      bloc.add(PlayerVolumeSet(
+        _audibleVolume > 0 ? _audibleVolume : getIt<AppConfig>().player.defaultVolume,
+      ));
+    }
+  }
+
   Future<void> _toggleFullscreen() async {
     _fullscreen = !_fullscreen;
     await PlatformWindow.setFullScreen(_fullscreen);
@@ -394,6 +421,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                 a.volume != b.volume,
             listener: (context, state) {
               _last = state;
+              // The level the speaker button unmutes to. Kept from every
+              // non-zero volume, so a slider dragged to zero can be undone with
+              // the same click as a muted one.
+              if (state.volume > 0) _audibleVolume = state.volume;
               // The viewer changed the volume: remember it for this kind of
               // stream, so the next film or channel opens where they left this
               // one rather than back at the setting.
@@ -536,6 +567,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                                   nextLabel: _nextLabel,
                                   onReplay: _replay,
                                   onSeek: _seekBy,
+                                  onToggleMute: _toggleMute,
                                 ),
                               ),
                             ),
@@ -607,6 +639,7 @@ class _Overlay extends StatelessWidget {
     required this.nextLabel,
     required this.onReplay,
     required this.onSeek,
+    required this.onToggleMute,
   });
 
   final PlayerState state;
@@ -627,6 +660,9 @@ class _Overlay extends StatelessWidget {
   /// Relative seek, in the direction of the sign — what the ten second buttons
   /// ask for where there is no arrow key to press.
   final ValueChanged<Duration> onSeek;
+
+  /// Mutes, or comes back to the level before the mute.
+  final VoidCallback onToggleMute;
 
   @override
   Widget build(BuildContext context) {
@@ -826,10 +862,19 @@ class _Overlay extends StatelessWidget {
                     width: 130,
                     child: Row(
                       children: [
-                        Icon(
-                          state.volume == 0 ? Icons.volume_off : Icons.volume_up,
-                          color: Colors.white70,
-                          size: 18,
+                        IconButton(
+                          onPressed: onToggleMute,
+                          icon: Icon(
+                            state.volume == 0 ? Icons.volume_off : Icons.volume_up,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
+                          splashRadius: 14,
+                          tooltip: state.volume == 0 ? 'Unmute' : 'Mute',
                         ),
                         Expanded(
                           child: SliderTheme(
