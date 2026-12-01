@@ -415,7 +415,7 @@ the guides were read from the box, not the panel.
 
 ---
 
-## 12. The watched marker never showed — `[~]`
+## 12. The watched marker never showed — `[x]`
 
 The original client puts a green **watched check** on the poster of a film or
 series that has been watched through to the end (`docs/analysis/05-ui-screens.md`,
@@ -442,13 +442,15 @@ which is what the grid's check is looked up by.
 and with it the resume bar should be gone. Do the same with an episode: the check
 should appear on its **series** poster, not on any film.
 
+**Checked:** confirmed in the running Windows build (1 Dec 2026). *O que se
+esconde no silêncio*, which had no check, was played to the end: its poster gained
+the green check and its resume bar was gone. *1 Contra Todos* S1E1 was played to
+the end too, and its series poster carries the check. The mapping itself is pinned
+by `content_repository_test`.
+
 **Still open:** live channels mark themselves watched on exit with nothing reading
 it; the original shows no check on a channel row, so that list stays unused. (The
-search results were the other half of this and are done — see §15.) The
-episode → series mapping still wants one end-to-end look: the green check is
-confirmed on a watched film (§15), and an episode can now be watched to the end at
-all — see §17. Its *resume* id was the other half of the same story and is now
-derived once instead of twice — see §18.
+search results were the other half of this and are done — see §15.)
 
 ---
 
