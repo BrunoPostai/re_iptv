@@ -337,7 +337,7 @@ the close itself is what catches the last one.
 
 ---
 
-## 11. The guide was requested again on every channel switch — `[~]`
+## 11. The guide was requested again on every channel switch — `[x]`
 
 The guide in **Live TV** asked the panel for the selected channel's listings on
 every selection — the same day's listings, however often the viewer moved between
@@ -365,8 +365,13 @@ share one request, and an empty answer is not asked for again.
 there as soon as it is picked, and coming back to a channel should not cost a
 fresh request.
 
-**Checked:** partly — the guide scrolls and does not feel slow. Whether a return
-to a channel is answered from the cache was not measured; not urgent.
+**Checked:** confirmed against the real playlist (1 Dec 2026) by driving
+`ContentRepository` on a copy of the app's own stores. Asking for one channel
+twice took 662 ms and then 0 ms and returned the very same list, so the second
+selection was answered from memory; two selections of one channel at the same
+time returned the same list, so they shared a single request. The store's half
+of this is checked below. The prefetch below the selection was not timed on its
+own; it fills the same cache these checks exercise.
 
 **Still open:** nothing. The listings are kept in the playlist's content box as well
 as in memory now, so a restart no longer re-asks the panel for every channel:
@@ -401,6 +406,12 @@ costing a request when it is next picked.
 again and pick one of them: its guide should be there at once, with no loading
 state, because it never went away. The guide of a channel picked for the first time
 today should still arrive as it does now.
+
+**Checked:** confirmed the same way, after closing and reopening the boxes (a
+restart as far as the store is concerned) and pointing the playlist at a port
+that cannot answer. The two channels fetched before the restart still came back
+(8 and 7 programmes), while a channel that was never fetched came back empty — so
+the guides were read from the box, not the panel.
 
 ---
 
