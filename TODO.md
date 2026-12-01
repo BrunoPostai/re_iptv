@@ -231,7 +231,7 @@ should bring everything back.
 
 ---
 
-## 9. No key did anything in the player — `[~]`
+## 9. No key did anything in the player — `[x]`
 
 `I` (stats), `F` (fullscreen), space, the arrow keys and `Escape` all did nothing,
 while every button on the same overlay worked. The handler was reading the player's
@@ -252,6 +252,13 @@ keyboard that does not put those letters where they are labelled.
 **To check:** in the player, `I` shows the stats read-out, `F` and `Escape` leave
 fullscreen — `Escape` closing the player when it is not fullscreen, space pausing,
 and the arrows seeking ten seconds either way.
+
+**Checked:** confirmed in the running Windows build (1 Dec 2026) while a film from
+the real playlist played: `I` brought up the stats overlay, `F` took the window
+fullscreen (1920×1080) and `Escape` brought it back, a second `Escape` closed the
+player onto the film's page, `Space` paused it at 00:36, and `→`/`←` moved ten
+seconds either way. There is no key for muting — the speaker icon is the only
+control for that.
 
 ---
 
