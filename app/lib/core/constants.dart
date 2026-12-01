@@ -105,6 +105,13 @@ const progressSaveInterval = Duration(seconds: 10);
 /// that is actually playing takes it down sooner than this.
 const playerErrorVisible = Duration(seconds: 5);
 
+/// How long a stream is given to report playback before it is treated as dead.
+///
+/// The live preview has always used this grace; the player uses the same one for
+/// its "Not playing" card. Only a stream that never started is covered — one that
+/// has played and later stalls is a different problem.
+const playerStartupGrace = Duration(seconds: 12);
+
 /// How long a channel's guide is remembered after a panel answered with no
 /// listings at all.
 ///

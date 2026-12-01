@@ -648,7 +648,7 @@ as before.
 
 ---
 
-## 19. An error about a stream that recovered stayed on screen — `[~]`
+## 19. An error about a stream that recovered stayed on screen — `[x]`
 
 libmpv reports errors as it opens a stream, and `media_kit` turns its error-level
 log lines into `Player.stream.error`: a connection reset while the stream was being
@@ -675,12 +675,17 @@ after twelve seconds.
 five seconds later, or sooner if playback starts, and video that is playing should
 never have an error sitting over it.
 
-**Still open:** nothing — with one thing to be aware of. A stream that is genuinely
-dead goes quiet after those five seconds: the spinner, or a frozen frame, is all
-that is left in the player, because the message about it has gone. The live preview
-still shows its own card for a channel that never starts. If that turns out to be
-too little to go on, the player could carry an *unavailable* card of its own the way
-the preview does; the message is five seconds' worth of information either way.
+**Checked:** confirmed on the real playlist. A channel whose stream failed to open
+showed the red message, and then, instead of a spinner forever, the **Not playing**
+card: what is left after `playerErrorVisible`, carrying the last message with
+**Try again** and **Close**. The message is stripped of the stream URL, because an
+Xtream live URL puts the account's username and password in the path — it reads
+`Failed to open the stream` now. Playback that did start never had the box over it.
+
+**Still open:** nothing. The player carries the unavailable card the preview already
+had: after `playerStartupGrace` (12 s) without a position that moves, a stream that
+is only still buffering is shown as not playing. A stream that starts late takes the
+card down, and the preview keeps its own card for a channel that never starts.
 
 ---
 

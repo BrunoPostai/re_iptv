@@ -567,9 +567,6 @@ class _PreviewBox extends StatefulWidget {
 }
 
 class _PreviewBoxState extends State<_PreviewBox> {
-  /// How long to wait for a stream to report playback before calling it off air.
-  static const _startupGrace = Duration(seconds: 12);
-
   Timer? _giveUp;
   bool _timedOut = false;
 
@@ -603,7 +600,7 @@ class _PreviewBoxState extends State<_PreviewBox> {
   void _arm() {
     _giveUp?.cancel();
     if (widget.preview == null) return;
-    _giveUp = Timer(_startupGrace, () {
+    _giveUp = Timer(playerStartupGrace, () {
       if (!mounted) return;
       // Playback may have started while the timer ran; only flag the channel if
       // it never did.

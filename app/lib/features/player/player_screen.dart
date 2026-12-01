@@ -110,6 +110,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   /// twice.
   bool _closing = false;
 
+  /// Whether the stream has been given up on for never starting.
+  ///
+  /// The error message explains itself for [playerErrorVisible] and then goes,
+  /// leaving a spinner or a frozen frame with nothing saying why. This is what
+  /// replaces it for a stream that never played at all.
+  bool _unavailable = false;
+
+  /// The last error libmpv reported.
+  ///
+  /// Kept past the five-second message so the "Not playing" card can still name
+  /// what went wrong after the red box has gone.
+  String? _lastError;
+
+  /// Gives a newly opened stream [playerStartupGrace] to report playback.
+  Timer? _startup;
+
   @override
   void initState() {
     super.initState();
@@ -130,6 +146,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
       PlatformWindow.setLandscape(true);
     }
     _scheduleHide();
+    _armStartup();
   }
 
   @override
@@ -141,6 +158,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
       PlatformWindow.setLandscape(false);
     }
     _hideTimer?.cancel();
+    _startup?.cancel();
     _persistProgress();
     _bloc?.close();
     super.dispose();
@@ -175,7 +193,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
     _hideTimer = Timer(const Duration(seconds: 4), () {
       // A finished stream leaves the overlay up: it carries the replay and next
       // episode buttons, and a last frame on its own says nothing.
-      if (mounted && _last?.completed != true) {
+      if (mounted && _last?.completed != true && !_unavailable) {
         setState(() => _overlayVisible = false);
       }
     });
@@ -183,6 +201,48 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
 
   void _showOverlay() {
     if (!_overlayVisible) setState(() => _overlayVisible = true);
+    _scheduleHide();
+  }
+
+  /// Gives a newly opened stream [playerStartupGrace] to report playback.
+  ///
+  /// A position that moves is the signal that it started; mpv calls a stream
+  /// that is still opening "playing" as well, which is why that flag alone is
+  /// not enough. Playback that starts cancels this, so a film paused later is
+  /// never mistaken for one that never opened.
+  void _armStartup() {
+    _startup?.cancel();
+    _startup = Timer(playerStartupGrace, () {
+      if (!mounted) return;
+      final bloc = _bloc;
+      if (bloc == null) return;
+      final state = bloc.state;
+      if (state.completed || state.position > Duration.zero) return;
+      if (state.playing && !state.buffering) return;
+      setState(() {
+        _unavailable = true;
+        // The card is inside the overlay; leaving that to fade would take the
+        // explanation away with it.
+        _overlayVisible = true;
+      });
+    });
+  }
+
+  /// Re-opens the item the player gave up on.
+  void _retry() {
+    final bloc = _bloc;
+    if (bloc == null) return;
+    setState(() {
+      _unavailable = false;
+      _lastError = null;
+    });
+    bloc.add(PlayerOpened(
+      _item,
+      startAt: _item.isLive ? Duration.zero : (_last?.position ?? Duration.zero),
+      keepVolume: true,
+    ));
+    _armStartup();
+    _showOverlay();
     _scheduleHide();
   }
 
@@ -281,8 +341,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
       // previous episode's position would be filed under this one.
       _last = null;
       _savedPosition = Duration.zero;
+      _unavailable = false;
+      _lastError = null;
     });
     _bloc?.add(PlayerOpened(item, startAt: startAt, keepVolume: true));
+    _armStartup();
     _showOverlay();
   }
 
@@ -432,11 +495,24 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
           body: BlocListener<PlayerBloc, PlayerState>(
             listenWhen: (a, b) =>
                 a.position != b.position ||
+                a.playing != b.playing ||
                 a.completed != b.completed ||
                 a.error != b.error ||
                 a.volume != b.volume,
             listener: (context, state) {
               _last = state;
+              if (state.error != null) _lastError = state.error;
+              // A position that moves is actual playback; mpv's `playing` is
+              // also set while a stream is still opening. A stream that starts
+              // late still takes the card down.
+              if (state.completed || state.position > Duration.zero) {
+                _startup?.cancel();
+                _startup = null;
+                if (_unavailable) {
+                  setState(() => _unavailable = false);
+                  _scheduleHide();
+                }
+              }
               // The level the speaker button unmutes to. Kept from every
               // non-zero volume, so a slider dragged to zero can be undone with
               // the same click as a muted one.
@@ -517,7 +593,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                             // A stream that has run out of file reports itself as
                             // buffering, which turned the spinner on for good at
                             // the end of an episode.
-                            if (state.buffering && !state.completed)
+                            if (state.buffering && !state.completed && !_unavailable)
                               const Center(
                                 child: SizedBox(
                                   width: 46,
@@ -553,7 +629,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                                               constraints:
                                                   const BoxConstraints(maxWidth: 520),
                                               child: Text(
-                                                state.error!,
+                                                _readableError(state.error!),
                                                 textAlign: TextAlign.center,
                                                 style: const TextStyle(
                                                     color: Colors.white70, fontSize: 12),
@@ -584,6 +660,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                                   onReplay: _replay,
                                   onSeek: _seekBy,
                                   onToggleMute: _toggleMute,
+                                  unavailable: _unavailable,
+                                  lastError: _lastError,
+                                  onRetry: _retry,
                                 ),
                               ),
                             ),
@@ -656,6 +735,9 @@ class _Overlay extends StatelessWidget {
     required this.onReplay,
     required this.onSeek,
     required this.onToggleMute,
+    required this.unavailable,
+    required this.lastError,
+    required this.onRetry,
   });
 
   final PlayerState state;
@@ -679,6 +761,13 @@ class _Overlay extends StatelessWidget {
 
   /// Mutes, or comes back to the level before the mute.
   final VoidCallback onToggleMute;
+
+  /// Whether the stream never reported playback; see [_armStartup].
+  final bool unavailable;
+
+  /// The last error libmpv reported, for the "Not playing" card.
+  final String? lastError;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -763,15 +852,21 @@ class _Overlay extends StatelessWidget {
                       onReplay: onReplay,
                       onNext: onNext,
                     )
-                  : AnimatedOpacity(
-                      opacity: state.playing ? 0 : 1,
-                      duration: const Duration(milliseconds: 150),
-                      child: IconButton(
-                        iconSize: 74,
-                        onPressed: () => bloc.add(const PlayerPlayPause()),
-                        icon: const Icon(Icons.play_circle_fill, color: Colors.white70),
-                      ),
-                    ),
+                  : unavailable
+                      ? _UnavailableCard(
+                          message: lastError,
+                          onRetry: onRetry,
+                          onClose: onBack,
+                        )
+                      : AnimatedOpacity(
+                          opacity: state.playing ? 0 : 1,
+                          duration: const Duration(milliseconds: 150),
+                          child: IconButton(
+                            iconSize: 74,
+                            onPressed: () => bloc.add(const PlayerPlayPause()),
+                            icon: const Icon(Icons.play_circle_fill, color: Colors.white70),
+                          ),
+                        ),
             ),
           ),
         ),
@@ -1048,6 +1143,159 @@ class _IconControl extends StatelessWidget {
   }
 }
 
+/// libmpv quotes the stream URL in its messages, and an Xtream live URL puts the
+/// account's username and password in the path. The viewer only needs to know it
+/// failed, not read their credentials back at them — or into a screenshot.
+String _readableError(String message) =>
+    message.replaceAll(RegExp(r'https?://\S+'), 'the stream');
+
+/// The panel both of the player's centred messages sit on.
+class _PlayerPanel extends StatelessWidget {
+  const _PlayerPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      // A phone has less room than the panel asks for; the margin is what keeps
+      // it off the edges there.
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 26, 28, 24),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The circular mark at the top of a player card.
+class _PanelBadge extends StatelessWidget {
+  const _PanelBadge({
+    required this.icon,
+    required this.color,
+    required this.iconColor,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 62,
+      height: 62,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Icon(icon, size: 34, color: iconColor),
+    );
+  }
+}
+
+/// Shown when a stream never reported playback.
+///
+/// The red libmpv message explains itself for [playerErrorVisible] and then
+/// goes. This is what is left instead of a spinner over a dead stream, and it
+/// carries the last message so the reason is still there.
+class _UnavailableCard extends StatelessWidget {
+  const _UnavailableCard({
+    required this.message,
+    required this.onRetry,
+    required this.onClose,
+  });
+
+  final String? message;
+  final VoidCallback onRetry;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = message?.trim();
+    final text = detail == null || detail.isEmpty
+        ? 'The stream did not start. Check your connection, then try again.'
+        : _readableError(detail);
+    return _PlayerPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _PanelBadge(
+            icon: Icons.wifi_off_rounded,
+            color: AppColors.textMuted,
+            iconColor: AppColors.textMuted,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Not playing',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Text(
+              text,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              _CardAction(
+                icon: Icons.refresh_rounded,
+                label: 'Try again',
+                primary: true,
+                onTap: onRetry,
+              ),
+              _CardAction(
+                icon: Icons.arrow_back_rounded,
+                label: 'Close',
+                primary: false,
+                onTap: onClose,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// What the end of a stream shows.
 ///
 /// Replaying at the end is not the same as pressing play: libmpv is sitting on
@@ -1079,41 +1327,16 @@ class _FinishedCard extends StatelessWidget {
     final name = title;
     final line = subtitle;
 
-    return Padding(
-      // A phone has less room than the panel asks for; the margin is what keeps
-      // it off the edges there.
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: palette.panel,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
-              ),
-            ],
+    return _PlayerPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _PanelBadge(
+            icon: Icons.check_rounded,
+            color: palette.accent,
+            iconColor: palette.accentBright,
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 26, 28, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: palette.accent.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-                  ),
-                  child: Icon(Icons.check_rounded, size: 34, color: palette.accentBright),
-                ),
-                const SizedBox(height: 16),
+          const SizedBox(height: 16),
                 const Text(
                   'Finished',
                   style: TextStyle(
@@ -1163,14 +1386,14 @@ class _FinishedCard extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 10,
                   children: [
-                    _FinishedAction(
+                    _CardAction(
                       icon: Icons.replay_rounded,
                       label: 'Play again',
                       primary: true,
                       onTap: onReplay,
                     ),
                     if (next != null)
-                      _FinishedAction(
+                      _CardAction(
                         icon: Icons.skip_next_rounded,
                         label: 'Next episode',
                         primary: false,
@@ -1178,10 +1401,7 @@ class _FinishedCard extends StatelessWidget {
                       ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -1189,8 +1409,8 @@ class _FinishedCard extends StatelessWidget {
 
 /// A labelled button for the end-of-stream card, filled for the action the
 /// viewer most likely wants and outlined for the other.
-class _FinishedAction extends StatelessWidget {
-  const _FinishedAction({
+class _CardAction extends StatelessWidget {
+  const _CardAction({
     required this.icon,
     required this.label,
     required this.primary,
