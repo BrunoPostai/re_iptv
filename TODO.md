@@ -538,9 +538,10 @@ written.
 bar's own buttons (flat, the height of the bar, red on hover for close). Close goes
 through the same held close as the title bar, so the position is flushed before the
 window goes (§13) — quitting from the player is now the *best* way out of a film,
-not the worst. Maximise is deliberately left out: double-clicking the top bar
-already toggles it, and it sits next to the overlay's own fullscreen toggle, which
-is a different thing.
+not the worst. Maximise was deliberately left out at the time: double-clicking the
+top bar already toggled it, and it sat next to the overlay's own fullscreen toggle,
+which is a different thing. A viewer could not find it, though (§31), so the button
+was added.
 
 **To check:** while a film plays, move the mouse to the top of the screen — a `-`
 and an `✕` should appear at the right. `-` minimises, `✕` quits the app, and
@@ -1074,6 +1075,30 @@ arm64 release APK built and `apksigner verify --print-certs` reports
 `key.properties`, a debug build that works, a release build that refuses, and the four
 lines copied from the keystore folder making it work again; and the escape hatch, which
 is documented but was not exercised.
+
+---
+
+## 31. The player's top bar offered no maximise button — `[~]`
+
+Reported while watching a film: *there is no button to maximize, can you confirm?
+at least i cannot see one while im watching a movie.* Confirmed: the player covers
+the app's title bar and draws its own top bar, and that bar carried only minimise
+and close. Maximise/restore worked by double-clicking the top strip, but nothing on
+screen said so — and §16 had left it out on purpose, judging the double-click
+enough.
+
+**Fixed:** the player's top bar now carries maximise beside minimise, in the same
+flat style, and turns into Restore while the window is maximised. The state comes
+from the window itself — `window_manager`'s maximise/unmaximise events, plus a read
+when the player opens into an already-maximised window — so the icon cannot go stale
+when the player is left. The buttons live in `PlayerWindowControls`, which lets a
+widget test cover the new behaviour without libmpv: it finds and presses Maximise,
+and expects Restore while maximised.
+
+**To check:** open a film in a restored window — the top bar should show `□`, `-`,
+`✕`; `□` fills the work area as a window rather than going fullscreen, becomes
+Restore, and a second click restores. Leave the player and open it again while the
+window is maximised: the middle button should still read Restore.
 
 ---
 

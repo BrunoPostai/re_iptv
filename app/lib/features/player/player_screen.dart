@@ -20,6 +20,7 @@ import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
 import 'player_stats.dart';
+import 'player_window_controls.dart';
 
 /// Full-screen playback surface with a custom overlay.
 class PlayerScreen extends StatefulWidget {
@@ -41,6 +42,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   Timer? _hideTimer;
   bool _overlayVisible = true;
   bool _fullscreen = false;
+
+  /// Whether the window is maximised. The top bar's middle window button reads
+  /// it to offer Restore rather than Maximise.
+  bool _maximized = false;
 
   /// What is actually playing.
   ///
@@ -130,6 +135,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   void initState() {
     super.initState();
     PlatformWindow.addListener(this);
+    // The player can be opened into a window that is already maximised, so the
+    // button starts out reflecting that rather than assuming a restored window.
+    _syncMaximized();
     // Closing the window destroys it without unmounting this route, so the
     // write queued by [dispose] never happens and the last ten seconds of a film
     // are lost. Holding the close here is what makes a resume land exactly.
@@ -186,6 +194,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
     }
     await PlatformWindow.setPreventClose(false);
     await PlatformWindow.close();
+  }
+
+  /// Reads the window's current maximise state, since the player can be opened
+  /// into a window that is already maximised.
+  Future<void> _syncMaximized() async {
+    final maximized = await PlatformWindow.isMaximized();
+    if (mounted && maximized != _maximized) setState(() => _maximized = maximized);
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _maximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _maximized = false);
   }
 
   void _scheduleHide() {
@@ -650,6 +675,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                                   onBack: _exit,
                                   onToggleFullscreen: _toggleFullscreen,
                                   fullscreen: _fullscreen,
+                                  maximized: _maximized,
+                                  onToggleMaximize: PlatformWindow.toggleMaximize,
                                   subtitleSize: settings.subtitleSize,
                                   statsVisible: _showStats,
                                   onToggleStats: () =>
@@ -726,6 +753,8 @@ class _Overlay extends StatelessWidget {
     required this.onBack,
     required this.onToggleFullscreen,
     required this.fullscreen,
+    required this.maximized,
+    required this.onToggleMaximize,
     required this.subtitleSize,
     required this.statsVisible,
     required this.onToggleStats,
@@ -744,6 +773,11 @@ class _Overlay extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleFullscreen;
   final bool fullscreen;
+
+  /// Whether the window is maximised, which the top bar's window buttons read
+  /// to offer Restore rather than Maximise.
+  final bool maximized;
+  final VoidCallback onToggleMaximize;
   final int subtitleSize;
   final bool statsVisible;
   final VoidCallback onToggleStats;
@@ -814,24 +848,18 @@ class _Overlay extends StatelessWidget {
                 ),
               const SizedBox(width: 12),
               // The player covers the window's title bar and draws none of its
-              // own, so minimising and closing the app have to live here or not
-              // at all — otherwise the only way out of a film is to leave it
-              // first. Closing goes through the held close (§13), so the
-              // position is written before the window goes. Mobile has no such
-              // window, so these only appear on the desktop.
-              if (PlatformWindow.isDesktop) ...[
-                _WindowButton(
-                  icon: Icons.remove,
-                  tooltip: 'Minimise',
-                  onTap: PlatformWindow.minimize,
+              // own, so minimising, maximising and closing the app have to live
+              // here or not at all — otherwise the only way out of a film is to
+              // leave it first. Closing goes through the held close (§13), so
+              // the position is written before the window goes. Mobile has no
+              // such window, so these only appear on the desktop.
+              if (PlatformWindow.isDesktop)
+                PlayerWindowControls(
+                  maximized: maximized,
+                  onToggleMaximize: onToggleMaximize,
+                  onMinimize: PlatformWindow.minimize,
+                  onClose: PlatformWindow.close,
                 ),
-                _WindowButton(
-                  icon: Icons.close,
-                  tooltip: 'Close',
-                  hoverColor: AppColors.red,
-                  onTap: PlatformWindow.close,
-                ),
-              ],
             ],
           ),
         ),
@@ -1456,54 +1484,6 @@ class _CardAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         side: BorderSide(color: palette.accent.withValues(alpha: 0.55)),
         shape: shape,
-      ),
-    );
-  }
-}
-
-/// A window button in the player's top bar: flat, filling the bar's height the
-/// way the title bar's own buttons do, so minimise and close read as window
-/// controls rather than as another playback control.
-class _WindowButton extends StatefulWidget {
-  const _WindowButton({
-    required this.icon,
-    required this.onTap,
-    required this.tooltip,
-    this.hoverColor,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final String tooltip;
-  final Color? hoverColor;
-
-  @override
-  State<_WindowButton> createState() => _WindowButtonState();
-}
-
-class _WindowButtonState extends State<_WindowButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            width: 40,
-            height: 34,
-            alignment: Alignment.center,
-            color: _hovered
-                ? (widget.hoverColor ?? Colors.white).withValues(alpha: 0.18)
-                : Colors.transparent,
-            child: Icon(widget.icon, size: 15, color: Colors.white),
-          ),
-        ),
       ),
     );
   }
