@@ -3,7 +3,7 @@
 Open work on the player. `[ ]` open · `[~]` implemented, needs checking on a real
 playlist · `[x]` done.
 
-## 1. Programme guide is wrong — `[~]`
+## 1. Programme guide is wrong — `[x]`
 
 The EPG panel in **Live TV** showed gibberish titles and was empty for most
 channels. Five separate causes were found and fixed:
@@ -22,8 +22,16 @@ A row with no readable time now says "Time unavailable" rather than
 **To check:** open Live TV, pick a few channels, confirm titles are readable,
 times match the channel, and the **NOW** row is the one actually on air.
 
-**Checked:** partly — the panel lists and scrolls, which was the part that
-mattered. Titles and times were not gone through closely; not urgent.
+**Checked:** confirmed against the real playlist through the same
+`XtreamSource.shortEpg` the app calls, sampling 12 channels across the list
+(1 Dec 2026). Every channel that returned listings had readable titles — no
+base64 left over and no unusable times — and the programme marked **NOW**
+matched the local clock (20:59: Globo `19:30 - 21:10`, SporTV `20:25 - 22:25`).
+Times that run past midnight parsed and sorted correctly (`22:25 - 00:30`, then
+`00:30 - 01:30`). The channels that came up empty are the provider's answer,
+not a parse failure: both endpoints returned HTTP 200 with
+`"epg_listings": []` for each of them. Repeat with
+`dart run tool/epg_check.dart [limit]`.
 
 ## 2. Live preview with an "offline" placeholder — `[x]`
 
