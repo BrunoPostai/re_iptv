@@ -1102,6 +1102,29 @@ window is maximised: the middle button should still read Restore.
 
 ---
 
+## 32. The search keyboard closed as it opened — `[~]`
+
+Reported on Android: *when i try to search something the keyboard goes up and down
+instantly.* Tapping the search box raised the keyboard, and the screen rebuilt as the
+keyboard took the bottom safe-area inset away: `AppBackground` wrapped its content in
+a `Padding` only while `MediaQuery.padding.bottom` was non-zero, so the moment the IME
+covered the navigation bar the wrapper disappeared and the screen — the focused field
+included — was built again. Focus went with it and Android took the keyboard back
+down. The same remount emptied the box, because the text lived in the `SearchField`
+state.
+
+**Fixed:** `AppBackground` always wraps its content in the same `Padding`, zero or
+not. Its structure no longer depends on an inset the keyboard changes, so the field
+keeps its state and focus. `app_background_test` reproduces the inset change with a
+real `TextField` and asserts both that the keyboard stays up and that the typed text
+survives.
+
+**To check:** on the phone, open search and tap the box — the keyboard should stay up
+and the query should survive. Check the same in the movies and series search, and on
+a device or rotation where the left and right insets are non-zero.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the

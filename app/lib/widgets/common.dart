@@ -36,13 +36,12 @@ class AppBackground extends StatelessWidget {
     // Android 15 and later draw the app edge to edge, so the navigation bar sits
     // over the bottom of the page instead of below it. The artwork still wants
     // to reach the edge; the content on top of it must not.
+    //
+    // The padding is always there, even at zero. The keyboard takes the bottom
+    // inset away as it opens, and swapping this wrapper for the child directly
+    // would rebuild the screen underneath — which closed the keyboard the search
+    // field had just opened.
     final safe = MediaQuery.paddingOf(context);
-    final content = safe.bottom > 0 || safe.left > 0 || safe.right > 0
-        ? Padding(
-            padding: EdgeInsets.only(bottom: safe.bottom, left: safe.left, right: safe.right),
-            child: child,
-          )
-        : child;
     return DecoratedBox(
       decoration: const BoxDecoration(color: Color(0xFF04080F)),
       child: Stack(
@@ -69,7 +68,10 @@ class AppBackground extends StatelessWidget {
               ),
             ),
           ),
-          content,
+          Padding(
+            padding: EdgeInsets.only(bottom: safe.bottom, left: safe.left, right: safe.right),
+            child: child,
+          ),
         ],
       ),
     );
