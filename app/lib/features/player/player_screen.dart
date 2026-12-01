@@ -757,6 +757,8 @@ class _Overlay extends StatelessWidget {
               // mpv called itself buffering as it ran out — a spinner for ever.
               child: state.completed
                   ? _FinishedCard(
+                      title: item?.title,
+                      subtitle: item?.subtitle,
                       nextLabel: nextLabel,
                       onReplay: onReplay,
                       onNext: onNext,
@@ -1053,10 +1055,16 @@ class _IconControl extends StatelessWidget {
 /// [PlayerReplayed], which seeks back to the start first.
 class _FinishedCard extends StatelessWidget {
   const _FinishedCard({
+    required this.title,
+    required this.subtitle,
     required this.nextLabel,
     required this.onReplay,
     required this.onNext,
   });
+
+  /// What just finished, as the overlay names it.
+  final String? title;
+  final String? subtitle;
 
   /// The episode after this one, as the player listed it.
   final String? nextLabel;
@@ -1065,62 +1073,169 @@ class _FinishedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final next = onNext;
     final label = nextLabel;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Finished',
-          style: TextStyle(color: Colors.white70, fontSize: 13, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _OverlayAction(icon: Icons.replay, label: 'Play again', onTap: onReplay),
-            if (next != null) ...[
-              const SizedBox(width: 10),
-              _OverlayAction(icon: Icons.skip_next, label: 'Next episode', onTap: next),
+    final name = title;
+    final line = subtitle;
+
+    return Padding(
+      // A phone has less room than the panel asks for; the margin is what keeps
+      // it off the edges there.
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
+              ),
             ],
-          ],
-        ),
-        if (label != null) ...[
-          const SizedBox(height: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 26, 28, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    color: palette.accent.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(Icons.check_rounded, size: 34, color: palette.accentBright),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Finished',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                if (name != null && name.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.accentBright,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (line != null && line.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                ],
+                if (label != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Up next: $label',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    _FinishedAction(
+                      icon: Icons.replay_rounded,
+                      label: 'Play again',
+                      primary: true,
+                      onTap: onReplay,
+                    ),
+                    if (next != null)
+                      _FinishedAction(
+                        icon: Icons.skip_next_rounded,
+                        label: 'Next episode',
+                        primary: false,
+                        onTap: next,
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
 
-/// A gold, labelled button for the end-of-stream card.
-class _OverlayAction extends StatelessWidget {
-  const _OverlayAction({required this.icon, required this.label, required this.onTap});
+/// A labelled button for the end-of-stream card, filled for the action the
+/// viewer most likely wants and outlined for the other.
+class _FinishedAction extends StatelessWidget {
+  const _FinishedAction({
+    required this.icon,
+    required this.label,
+    required this.primary,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
+  final bool primary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return TextButton.icon(
+    final size = const Size(150, 46);
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+    final text = Text(
+      label,
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+    if (primary) {
+      return ElevatedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 18),
+        label: text,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: palette.accent,
+          foregroundColor: inkOn(palette.accent),
+          elevation: 0,
+          minimumSize: size,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: shape,
+        ),
+      );
+    }
+    return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 18),
-      label: Text(label, style: const TextStyle(fontSize: 13)),
-      style: TextButton.styleFrom(
-        foregroundColor: palette.accent,
-        backgroundColor: Colors.black.withValues(alpha: 0.55),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      label: text,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        minimumSize: size,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        side: BorderSide(color: palette.accent.withValues(alpha: 0.55)),
+        shape: shape,
       ),
     );
   }
