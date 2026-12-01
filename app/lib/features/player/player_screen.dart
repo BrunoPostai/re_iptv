@@ -103,6 +103,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   /// cannot be read from there afterwards. It is remembered here instead.
   double _audibleVolume = 0;
 
+  /// Whether the window close is already being handled.
+  ///
+  /// Releasing the hold and asking for an ordinary close sends the close event
+  /// through the window listener again; without this the handler would run
+  /// twice.
+  bool _closing = false;
+
   @override
   void initState() {
     super.initState();
@@ -140,8 +147,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   }
 
   /// The window's close came in: save the position, then let the window go.
+  ///
+  /// The window is closed through the ordinary close path rather than
+  /// `destroy()`. `destroy()` only posts `WM_QUIT`, and the window stays on
+  /// screen until Flutter's engine has finished shutting down — measured at
+  /// several seconds. Releasing the hold and asking for a normal close tears
+  /// the window down in tens of milliseconds.
   @override
   void onWindowClose() async {
+    // The ordinary close asked for below comes back through this listener.
+    if (_closing) return;
+    _closing = true;
     try {
       // Whatever happens, the window is handed back — a close held open by a
       // write that never finishes is an app that cannot be quit.
@@ -151,7 +167,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
       // worth refusing to close over.
     }
     await PlatformWindow.setPreventClose(false);
-    await PlatformWindow.destroy();
+    await PlatformWindow.close();
   }
 
   void _scheduleHide() {
