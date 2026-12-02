@@ -25,6 +25,7 @@ class PlayerState extends Equatable {
   final SubtitleTrack? subtitleTrack;
   final AudioTrack? audioTrack;
   final bool isLive;
+  final double rate;
 
   const PlayerState({
     this.item,
@@ -41,6 +42,7 @@ class PlayerState extends Equatable {
     this.subtitleTrack,
     this.audioTrack,
     this.isLive = false,
+    this.rate = 1,
   });
 
   double get progress =>
@@ -62,6 +64,7 @@ class PlayerState extends Equatable {
     SubtitleTrack? subtitleTrack,
     AudioTrack? audioTrack,
     bool? isLive,
+    double? rate,
   }) =>
       PlayerState(
         item: item ?? this.item,
@@ -78,6 +81,7 @@ class PlayerState extends Equatable {
         subtitleTrack: subtitleTrack ?? this.subtitleTrack,
         audioTrack: audioTrack ?? this.audioTrack,
         isLive: isLive ?? this.isLive,
+        rate: rate ?? this.rate,
       );
 
   @override
@@ -96,6 +100,7 @@ class PlayerState extends Equatable {
         subtitleTrack,
         audioTrack,
         isLive,
+        rate,
       ];
 }
 
@@ -145,6 +150,13 @@ class PlayerVolumeSet extends PlayerEvent {
   final double volume;
   @override
   List<Object?> get props => [volume];
+}
+
+class PlayerSpeedSet extends PlayerEvent {
+  const PlayerSpeedSet(this.rate);
+  final double rate;
+  @override
+  List<Object?> get props => [rate];
 }
 
 class PlayerSubtitleSizeSet extends PlayerEvent {
@@ -204,6 +216,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     on<PlayerPlayPause>(_onPlayPause);
     on<PlayerSeeked>(_onSeeked);
     on<PlayerVolumeSet>(_onVolume);
+    on<PlayerSpeedSet>(_onSpeed);
     on<PlayerReplayed>(_onReplayed);
     on<PlayerSubtitleSizeSet>(_onSubtitleSize);
     on<PlayerControlsToggled>(_onControlsToggled);
@@ -240,6 +253,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         _checkResume(v);
       }),
       player.stream.volume.listen((v) => add(_Emit(state.copyWith(volume: v)))),
+      player.stream.rate.listen((v) => add(_Emit(state.copyWith(rate: v)))),
       player.stream.tracks.listen((v) => add(_Emit(state.copyWith(tracks: v)))),
       player.stream.track.listen((v) => add(_Emit(state.copyWith(
             subtitleTrack: v.subtitle,
@@ -423,6 +437,11 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
 
   Future<void> _onVolume(PlayerVolumeSet event, Emitter<PlayerState> emit) async {
     await player.setVolume(event.volume);
+  }
+
+  Future<void> _onSpeed(PlayerSpeedSet event, Emitter<PlayerState> emit) async {
+    await player.setRate(event.rate);
+    emit(state.copyWith(rate: event.rate));
   }
 
   Future<void> _onReplayed(PlayerReplayed event, Emitter<PlayerState> emit) async {

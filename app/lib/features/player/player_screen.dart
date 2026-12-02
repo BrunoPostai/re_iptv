@@ -836,29 +836,32 @@ class _Overlay extends StatelessWidget {
               Expanded(
                 child: Text(
                   item?.title ?? '',
+                  textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              if (item?.subtitle != null)
-                Text(
-                  item!.subtitle!,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              const SizedBox(width: 12),
               // The player covers the window's title bar and draws none of its
               // own, so minimising, maximising and closing the app have to live
-              // here or not at all — otherwise the only way out of a film is to
-              // leave it first. Closing goes through the held close (§13), so
-              // the position is written before the window goes. Mobile has no
-              // such window, so these only appear on the desktop.
+              // here or not at all. Mobile has no such window: its X leaves the
+              // player, the same as Back.
               if (PlatformWindow.isDesktop)
                 PlayerWindowControls(
                   maximized: maximized,
                   onToggleMaximize: onToggleMaximize,
                   onMinimize: PlatformWindow.minimize,
                   onClose: PlatformWindow.close,
+                )
+              else
+                IconButton(
+                  onPressed: onBack,
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  tooltip: 'Close player',
                 ),
             ],
           ),
@@ -886,14 +889,13 @@ class _Overlay extends StatelessWidget {
                           onRetry: onRetry,
                           onClose: onBack,
                         )
-                      : AnimatedOpacity(
-                          opacity: state.playing ? 0 : 1,
-                          duration: const Duration(milliseconds: 150),
-                          child: IconButton(
-                            iconSize: 74,
-                            onPressed: () => bloc.add(const PlayerPlayPause()),
-                            icon: const Icon(Icons.play_circle_fill, color: Colors.white70),
-                          ),
+                      : _Transport(
+                          state: state,
+                          onSeek: onSeek,
+                          onPlayPause: () => bloc.add(const PlayerPlayPause()),
+                          onReplay: onReplay,
+                          onPrevious: onPrevious,
+                          onNext: onNext,
                         ),
             ),
           ),
@@ -906,143 +908,76 @@ class _Overlay extends StatelessWidget {
               end: Alignment.bottomCenter,
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(18, 30, 18, 14),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!state.isLive)
                 _PositionBuilder(
-                  builder: (context, current) => SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      activeTrackColor: palette.accent,
-                      inactiveTrackColor: Colors.white24,
-                      thumbColor: palette.accent,
-                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    ),
-                    child: Slider(
-                      value: current.progress.clamp(0.0, 1.0),
-                      onChanged: (value) => bloc.add(PlayerSeeked(
-                        Duration(
-                          milliseconds: (current.duration.inMilliseconds * value).round(),
+                  builder: (context, current) => Column(
+                    children: [
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 3,
+                          activeTrackColor: palette.accent,
+                          inactiveTrackColor: Colors.white24,
+                          thumbColor: palette.accent,
+                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                         ),
-                      )),
-                    ),
+                        child: Slider(
+                          value: current.progress.clamp(0.0, 1.0),
+                          onChanged: (value) => bloc.add(PlayerSeeked(
+                            Duration(
+                              milliseconds: (current.duration.inMilliseconds * value).round(),
+                            ),
+                          )),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            formatDuration(current.position),
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                          const Spacer(),
+                          Text(
+                            formatDuration(current.duration),
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-              Row(
-                children: [
-                  if (onPrevious != null)
-                    _ControlButton(
-                      icon: Icons.skip_previous,
-                      tooltip: 'Previous episode',
-                      onTap: onPrevious!,
-                      size: 26,
-                    ),
-                  if (!state.isLive && !PlatformWindow.isDesktop)
-                    _ControlButton(
-                      icon: Icons.replay_10,
-                      tooltip: 'Back 10 seconds',
-                      onTap: () => onSeek(const Duration(seconds: -10)),
-                      size: 24,
-                    ),
-                  _ControlButton(
-                    icon: state.completed
-                        ? Icons.replay
-                        : (state.playing ? Icons.pause : Icons.play_arrow),
-                    tooltip: state.completed
-                        ? 'Play again'
-                        : (state.playing ? 'Pause' : 'Play'),
-                    onTap: state.completed
-                        ? onReplay
-                        : () => bloc.add(const PlayerPlayPause()),
-                    size: 30,
-                  ),
-                  if (!state.isLive && !PlatformWindow.isDesktop)
-                    _ControlButton(
-                      icon: Icons.forward_10,
-                      tooltip: 'Forward 10 seconds',
-                      onTap: () => onSeek(const Duration(seconds: 10)),
-                      size: 24,
-                    ),
-                  if (onNext != null)
-                    _ControlButton(
-                      icon: Icons.skip_next,
-                      tooltip: 'Next episode',
-                      onTap: onNext!,
-                      size: 26,
-                    ),
-                  const SizedBox(width: 6),
-                  if (state.isLive)
-                    const Text('LIVE', style: TextStyle(color: AppColors.red, fontSize: 11, fontWeight: FontWeight.bold))
-                  else
-                    _PositionBuilder(
-                      builder: (context, current) => Text(
-                        '${formatDuration(current.position)} / ${formatDuration(current.duration)}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                )
+              else
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.circle, color: AppColors.red, size: 8),
+                    SizedBox(width: 6),
+                    Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: AppColors.red,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  const Spacer(),
-                  _IconControl(
-                    icon: Icons.subtitles_outlined,
-                    tooltip: 'Subtitles',
-                    onTap: () => _showTrackSheet(context, state, true),
+                  ],
+                ),
+              const SizedBox(height: 2),
+              SizedBox(
+                width: 240,
+                height: 44,
+                child: TextButton.icon(
+                  onPressed: () => _showOptionsSheet(context),
+                  icon: const Icon(Icons.audiotrack, size: 20, color: Colors.white),
+                  label: const Text(
+                    'Audio & Subtitles',
+                    style: TextStyle(color: Colors.white, fontSize: 14),
                   ),
-                  _IconControl(
-                    icon: Icons.graphic_eq,
-                    tooltip: 'Audio track',
-                    onTap: () => _showTrackSheet(context, state, false),
-                  ),
-                  _IconControl(
-                    icon: Icons.speed,
-                    tooltip: statsVisible ? 'Hide playback stats' : 'Show playback stats',
-                    onTap: onToggleStats,
-                  ),
-                  SizedBox(
-                    width: 130,
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: onToggleMute,
-                          icon: Icon(
-                            state.volume == 0 ? Icons.volume_off : Icons.volume_up,
-                            color: Colors.white70,
-                            size: 18,
-                          ),
-                          iconSize: 18,
-                          padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 28, minHeight: 28),
-                          splashRadius: 14,
-                          tooltip: state.volume == 0 ? 'Unmute' : 'Mute',
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 2,
-                              activeTrackColor: Colors.white70,
-                              inactiveTrackColor: Colors.white24,
-                              thumbColor: Colors.white,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                            ),
-                            child: Slider(
-                              value: state.volume.clamp(0, 100),
-                              max: 100,
-                              onChanged: (value) => bloc.add(PlayerVolumeSet(value)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _IconControl(
-                    icon: fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                    tooltip: 'Fullscreen',
-                    onTap: onToggleFullscreen,
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -1051,123 +986,482 @@ class _Overlay extends StatelessWidget {
     );
   }
 
-  void _showTrackSheet(BuildContext context, PlayerState state, bool subtitles) {
-    final palette = context.palette;
+  void _showOptionsSheet(BuildContext context) {
     final bloc = context.read<PlayerBloc>();
-    final List<(String, String?, VoidCallback)> entries = subtitles
-        ? [
-            for (final track in state.tracks.subtitle)
-              (
-                track.title ?? track.language ?? track.id,
-                track.language,
-                () => bloc.add(PlayerSubtitleSelected(track)),
-              ),
-          ]
-        : [
-            for (final track in state.tracks.audio)
-              (
-                track.title ?? track.language ?? track.id,
-                track.language,
-                () => bloc.add(PlayerAudioSelected(track)),
-              ),
-          ];
-
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: palette.panelAlt,
-      builder: (sheetContext) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Text(
-              subtitles ? 'Subtitles' : 'Audio track',
-              style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _PlaybackSheet(
+        bloc: bloc,
+        statsVisible: statsVisible,
+        onToggleStats: onToggleStats,
+        fullscreen: fullscreen,
+        onToggleFullscreen: onToggleFullscreen,
+      ),
+    );
+  }
+}
+
+/// The Audio, Subtitles and Speed sheet, plus volume.
+class _PlaybackSheet extends StatefulWidget {
+  const _PlaybackSheet({
+    required this.bloc,
+    required this.statsVisible,
+    required this.onToggleStats,
+    required this.fullscreen,
+    required this.onToggleFullscreen,
+  });
+
+  final PlayerBloc bloc;
+  final bool statsVisible;
+  final VoidCallback onToggleStats;
+  final bool fullscreen;
+  final VoidCallback onToggleFullscreen;
+
+  @override
+  State<_PlaybackSheet> createState() => _PlaybackSheetState();
+}
+
+class _PlaybackSheetState extends State<_PlaybackSheet> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1626),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            border: Border(top: BorderSide(color: palette.accent.withValues(alpha: 0.4))),
+          ),
+          child: BlocBuilder<PlayerBloc, PlayerState>(
+            bloc: widget.bloc,
+            builder: (context, state) => SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'Audio & Subtitles',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _tabs(palette),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.42,
+                    ),
+                    child: _body(state, palette),
+                  ),
+                  const Divider(height: 1, color: Color(0x1FFFFFFF)),
+                  _volume(state, palette),
+                  _footer(palette),
+                ],
+              ),
             ),
           ),
-          if (subtitles)
-            ListTile(
-              dense: true,
-              title: const Text('Off', style: TextStyle(fontSize: 13, color: Colors.white)),
-              onTap: () {
-                bloc.add(PlayerSubtitleSelected(SubtitleTrack.no()));
-                Navigator.of(sheetContext).pop();
-              },
-            ),
-          for (final entry in entries)
-            ListTile(
-              dense: true,
-              title: Text(
-                entry.$1,
-                style: const TextStyle(fontSize: 13, color: Colors.white),
-              ),
-              subtitle: (entry.$2 ?? '').isEmpty
-                  ? null
-                  : Text(
-                      entry.$2!,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabs(AppPalette palette) {
+    const labels = ['Audio', 'Subtitles', 'Speed'];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: i == _tab ? palette.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: i == _tab ? inkOn(palette.accent) : AppColors.textMuted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
                     ),
-              onTap: () {
-                entry.$3();
-                Navigator.of(sheetContext).pop();
-              },
-            ),
-          if (entries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                'No tracks reported by the stream.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                ),
               ),
             ),
         ],
       ),
     );
   }
-}
 
-class _ControlButton extends StatelessWidget {
-  const _ControlButton({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-    this.size = 24,
-  });
+  Widget _body(PlayerState state, AppPalette palette) {
+    if (_tab == 2) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+          for (final rate in const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
+            GestureDetector(
+              onTap: () {
+                widget.bloc.add(PlayerSpeedSet(rate));
+                Navigator.of(context).pop();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: state.rate == rate
+                      ? palette.accent.withValues(alpha: 0.18)
+                      : Colors.white.withValues(alpha: 0.06),
+                  border: Border.all(
+                    color: state.rate == rate ? palette.accent : AppColors.divider,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  rate == 1 ? 'Normal' : '${rate}x',
+                  style: TextStyle(
+                    color: state.rate == rate ? palette.accent : AppColors.textPrimary,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ),
+        ],
+        ),
+      );
+    }
 
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-  final double size;
+    final rows = <Widget>[];
+    if (_tab == 0) {
+      for (final track in state.tracks.audio.where(
+        (track) => track.id != 'auto' && track.id != 'no',
+      )) {
+        rows.add(_trackRow(
+          title: track.title ?? track.language ?? track.id,
+          subtitle: track.language ?? '',
+          selected: state.audioTrack?.id == track.id,
+          onTap: () {
+            widget.bloc.add(PlayerAudioSelected(track));
+            Navigator.of(context).pop();
+          },
+          palette: palette,
+        ));
+      }
+    } else {
+      rows.add(_trackRow(
+        title: 'Off',
+        subtitle: '',
+        selected: state.subtitleTrack == null ||
+            state.subtitleTrack?.id == SubtitleTrack.no().id,
+        onTap: () {
+          widget.bloc.add(PlayerSubtitleSelected(SubtitleTrack.no()));
+          Navigator.of(context).pop();
+        },
+        palette: palette,
+      ));
+      for (final track in state.tracks.subtitle.where(
+        (track) => track.id != 'auto' && track.id != 'no',
+      )) {
+        rows.add(_trackRow(
+          title: track.title ?? track.language ?? track.id,
+          subtitle: track.language ?? '',
+          selected: state.subtitleTrack?.id == track.id,
+          onTap: () {
+            widget.bloc.add(PlayerSubtitleSelected(track));
+            Navigator.of(context).pop();
+          },
+          palette: palette,
+        ));
+      }
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    final button = IconButton(
-      onPressed: onTap,
-      iconSize: size,
-      icon: Icon(icon, color: Colors.white),
-      splashRadius: size,
+    if (rows.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 18),
+        child: Text(
+          'No tracks reported by the stream.',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+      );
+    }
+    return ListView(shrinkWrap: true, children: rows);
+  }
+
+  Widget _trackRow({
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+    required AppPalette palette,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle,
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(Icons.check_circle, color: palette.accent, size: 18)
+            else
+              const SizedBox(width: 18),
+          ],
+        ),
+      ),
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+
+  Widget _volume(PlayerState state, AppPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 16, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: state.volume == 0 ? 'Unmute' : 'Mute',
+            onPressed: () => widget.bloc.add(PlayerVolumeSet(state.volume == 0 ? 45 : 0)),
+            icon: Icon(
+              state.volume == 0 ? Icons.volume_off : Icons.volume_up,
+              size: 20,
+              color: AppColors.textMuted,
+            ),
+          ),
+          Expanded(
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                activeTrackColor: palette.accent,
+                inactiveTrackColor: Colors.white24,
+                thumbColor: palette.accent,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+              ),
+              child: Slider(
+                value: state.volume.clamp(0, 100),
+                max: 100,
+                onChanged: (value) => widget.bloc.add(PlayerVolumeSet(value)),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 40,
+            child: Text(
+              '${state.volume.round()}%',
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footer(AppPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+        TextButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            widget.onToggleStats();
+          },
+          icon: Icon(
+            Icons.speed,
+            size: 16,
+            color: widget.statsVisible ? palette.accent : AppColors.textMuted,
+          ),
+          label: Text(
+            widget.statsVisible ? 'Hide stats' : 'Playback stats',
+            style: TextStyle(
+              color: widget.statsVisible ? palette.accent : AppColors.textMuted,
+              fontSize: 12,
+            ),
+          ),
+        ),
+        if (PlatformWindow.isDesktop)
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onToggleFullscreen();
+            },
+            icon: Icon(
+              widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+              size: 16,
+              color: AppColors.textMuted,
+            ),
+            label: Text(
+              widget.fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-class _IconControl extends StatelessWidget {
-  const _IconControl({required this.icon, required this.onTap, this.tooltip});
+/// The centre of the Netflix-style overlay: skip back, play/pause, skip on.
+class _Transport extends StatelessWidget {
+  const _Transport({
+    required this.state,
+    required this.onSeek,
+    required this.onPlayPause,
+    required this.onReplay,
+    this.onPrevious,
+    this.onNext,
+  });
 
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
+  final PlayerState state;
+  final ValueChanged<Duration> onSeek;
+  final VoidCallback onPlayPause;
+  final VoidCallback onReplay;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
-    final button = IconButton(
-      onPressed: onTap,
-      iconSize: 20,
-      icon: Icon(icon, color: Colors.white70),
-      splashRadius: 16,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onPrevious != null)
+          _RoundIcon(
+            icon: Icons.skip_previous,
+            tooltip: 'Previous episode',
+            size: 64,
+            onTap: onPrevious!,
+          ),
+        if (!state.isLive)
+          _RoundIcon(
+            icon: Icons.replay_10,
+            tooltip: 'Back 10 seconds',
+            size: 64,
+            onTap: () => onSeek(const Duration(seconds: -10)),
+          ),
+        const SizedBox(width: 24),
+        _RoundIcon(
+          icon: state.completed
+              ? Icons.replay
+              : (state.playing ? Icons.pause : Icons.play_arrow),
+          tooltip: state.completed
+              ? 'Play again'
+              : (state.playing ? 'Pause' : 'Play'),
+          size: 92,
+          filled: true,
+          onTap: state.completed ? onReplay : onPlayPause,
+        ),
+        const SizedBox(width: 24),
+        if (!state.isLive)
+          _RoundIcon(
+            icon: Icons.forward_10,
+            tooltip: 'Forward 10 seconds',
+            size: 64,
+            onTap: () => onSeek(const Duration(seconds: 10)),
+          ),
+        if (onNext != null)
+          _RoundIcon(
+            icon: Icons.skip_next,
+            tooltip: 'Next episode',
+            size: 64,
+            onTap: onNext!,
+          ),
+      ],
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+}
+
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.size = 46,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final double size;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: tooltip,
+      icon: Icon(icon, color: Colors.white),
+      iconSize: size * 0.5,
+      style: IconButton.styleFrom(
+        fixedSize: Size(size, size),
+        backgroundColor: filled ? Colors.black.withValues(alpha: 0.45) : Colors.transparent,
+        side: filled ? const BorderSide(color: Colors.white70) : null,
+        shape: const CircleBorder(),
+      ),
+    );
   }
 }
 

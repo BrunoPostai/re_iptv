@@ -1160,6 +1160,26 @@ the Nothing Phone (2).
 width and the trailer should be reachable by scrolling, including for a long
 plot.
 
+## 35. The player is Netflix-shaped — `[~]`
+
+The old player bar carried every control across the bottom: subtitles, audio,
+stats, a volume slider and fullscreen. On a phone it was a row of small icons
+over the picture. The player now follows the Netflix reference: the title
+across the top, 10-second skips and play/pause in the centre, one scrubber with
+the elapsed and total times, and **Audio & Subtitles** as the only row.
+
+**Done:** the transport uses 64dp skip buttons and a 92dp play button; live
+streams hide seeking and keep the LIVE badge; a finished stream still plays
+again; episodes keep previous/next beside the transport. Audio & Subtitles
+opens a centred sheet with segmented Audio / Subtitles / Speed tabs, a volume
+row, playback stats and (desktop) fullscreen; pseudo tracks `auto` and `no` are
+no longer listed as languages. Speed is a real player rate (`PlayerSpeedSet`).
+Desktop keeps its window controls in the top bar. Verified on the phone.
+
+**To check:** a stream with several audio/subtitle tracks — selecting one
+should take effect and close the sheet; changing speed should stick; the
+scrubber should still seek and the live badge should stay for a channel.
+
 ---
 
 ## Backlog
