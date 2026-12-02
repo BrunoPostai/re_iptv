@@ -380,76 +380,97 @@ class _LiveBodyState extends State<_LiveBody> {
     );
   }
 
-  /// The phone's inline preview: the selected channel and its guide above the
-  /// channel list, which stays visible underneath.
+  /// The phone's inline preview: the selected channel and its guide in a short
+  /// strip above the list, so the channel list keeps most of the screen.
   Widget _compactPreview(bool Function(String id) hidden) {
     final channel = _selected!;
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Stack(
-            children: [
-              _PreviewBox(
-                channel: channel,
-                preview: _preview,
-                sequence: _previewSequence,
-                locked: hidden(channel.categoryId),
-              ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: IconButton(
-                  tooltip: 'Close preview',
-                  onPressed: _clearSelection,
-                  icon: const Icon(Icons.close, size: 18, color: Colors.white),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black.withValues(alpha: 0.5),
-                    minimumSize: const Size(32, 32),
-                    padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: SizedBox(
+        height: 104,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 168,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: _PreviewBox(
+                      channel: channel,
+                      preview: _preview,
+                      sequence: _previewSequence,
+                      locked: hidden(channel.categoryId),
+                    ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  channel.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: palette.accent,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: IconButton(
+                      tooltip: 'Close preview',
+                      onPressed: _clearSelection,
+                      icon: const Icon(Icons.close, size: 15, color: Colors.white),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black.withValues(alpha: 0.5),
+                        minimumSize: const Size(26, 26),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              if (channel.hasArchive)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Text(
-                    'Catch up ${channel.archiveDuration}d',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          channel.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.accent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (channel.hasArchive)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 2),
+                          child: Text(
+                            '${channel.archiveDuration}d',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      TextButton.icon(
+                        onPressed: () => _play(channel),
+                        icon: const Icon(Icons.play_arrow, size: 16),
+                        label: const Text('Watch', style: TextStyle(fontSize: 11.5)),
+                        style: TextButton.styleFrom(
+                          foregroundColor: palette.accent,
+                          minimumSize: const Size(0, 28),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              TextButton.icon(
-                onPressed: () => _play(channel),
-                icon: const Icon(Icons.play_arrow, size: 18),
-                label: const Text('Watch', style: TextStyle(fontSize: 12.5)),
-                style: TextButton.styleFrom(foregroundColor: palette.accent),
+                  Expanded(
+                    child: _GuideList(epg: _epg, loading: _loadingEpg),
+                  ),
+                ],
               ),
-            ],
-          ),
-          SizedBox(
-            height: 100,
-            child: _GuideList(epg: _epg, loading: _loadingEpg),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
