@@ -32,9 +32,86 @@ class SettingsScreen extends StatelessWidget {
     // and a stripe of nothing beside it, so on a phone two tiles share the
     // width, as they do on the desktop at its narrowest.
     final compact = WindowClass.of(context).isCompact;
+    final palette = context.palette;
     final tileWidth = compact
         ? ((MediaQuery.sizeOf(context).width - 52 - 16) / 2).clamp(140.0, 210.0)
         : 210.0;
+
+    /// The phone's grouped list: sections instead of a tile grid.
+    List<Widget> grouped() {
+      Widget section(String title, List<Widget> rows) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 18, bottom: 2),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: palette.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              ...rows,
+            ],
+          );
+
+      Widget row(IconData icon, String label, VoidCallback onTap, {String? value}) =>
+          _SettingsRow(icon: icon, label: label, value: value, onTap: onTap);
+
+      return [
+        section('ACCOUNT', [
+          if (features.userAccount)
+            row(Icons.account_box_outlined, l10n.t('user_account'), () => _showAccount(context)),
+          row(
+            Icons.playlist_play,
+            l10n.t('change_playlist'),
+            () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PlaylistScreen()),
+            ),
+          ),
+        ]),
+        section('APPEARANCE', [
+          if (features.themes)
+            row(Icons.palette_outlined, l10n.t('change_theme'), () => _showThemes(context),
+                value: settings.theme.name),
+          if (features.languages)
+            row(Icons.translate, l10n.t('change_language'), () => _showLanguages(context),
+                value: settings.l10n.name),
+        ]),
+        section('PLAYBACK', [
+          if (features.streamFormat)
+            row(Icons.settings_input_component, l10n.t('stream_format'),
+                () => _showStreamFormat(context),
+                value: _streamFormatLabel(settings.streamFormat)),
+          if (features.subtitleSettings)
+            row(Icons.subtitles_outlined, l10n.t('subtitle_settings'),
+                () => _showSubtitleSettings(context),
+                value: '${settings.subtitleSize} pt'),
+          row(Icons.volume_up_outlined, l10n.t('volume'), () => _showVolume(context),
+              value: '${settings.volume.round()}%'),
+        ]),
+        if (features.parentalControl)
+          section('SECURITY', [
+            row(Icons.lock_outline, l10n.t('parental_control'), () => _showParental(context),
+                value: settings.pin.isEmpty ? 'Disabled' : 'PIN set'),
+          ]),
+        section('CONTENT', [
+          row(Icons.visibility_off_outlined, l10n.t('hide_live_categories'),
+              () => _showHideCategories(context, ContentKind.live)),
+          row(Icons.visibility_off_outlined, l10n.t('hide_movie_categories'),
+              () => _showHideCategories(context, ContentKind.movie)),
+          row(Icons.visibility_off_outlined, l10n.t('hide_series_categories'),
+              () => _showHideCategories(context, ContentKind.series)),
+        ]),
+        section('MAINTENANCE', [
+          row(Icons.cleaning_services_outlined, l10n.t('clear_cache'), () => _clearCache(context)),
+          row(Icons.info_outline, l10n.t('about'), () => _showAbout(context)),
+        ]),
+      ];
+    }
 
     return Scaffold(
       body: AppBackground(
@@ -54,7 +131,10 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     ScreenHeading(title: l10n.t('settings'), subtitle: config.branding.appName),
                     const SizedBox(height: 22),
-                    Wrap(
+                    if (compact)
+                      ...grouped()
+                    else
+                      Wrap(
                       spacing: 16,
                       runSpacing: 16,
                       children: [
@@ -743,6 +823,50 @@ class _VolumeSlider extends StatelessWidget {
         ),
         const SizedBox(height: 6),
       ],
+    );
+  }
+}
+
+/// One grouped settings row on a phone: icon, label, current value, chevron.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final String? value;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.textMuted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+              ),
+            ),
+            if (value != null)
+              Text(
+                value!,
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+          ],
+        ),
+      ),
     );
   }
 }

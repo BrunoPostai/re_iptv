@@ -1269,6 +1269,22 @@ could not be exercised on the real device.
 **To check:** with a playlist that has archive channels — pick one, switch days,
 tap a programme, then use a past day's manual time and Play.
 
+## 41. The phone settings are a grouped list — `[x]`
+
+The phone settings page was a two-column tile grid, with values floating under
+the icons and no grouping. It is now a grouped list: **Account** (Change
+Playlist), **Appearance** (theme, language), **Playback** (stream format,
+subtitles, volume), **Security** (parental control), **Content** (the three
+hide-categories rows) and **Maintenance** (clear cache, about). Each row carries
+its icon, label, current value and a chevron. Desktop keeps the tile grid.
+
+**Done:** `_SettingsRow` renders the phone rows; the grouped sections are built
+from the same dialogs and settings state as the tiles. Verified on the Nothing
+Phone (2), including the Change Playlist row that the first pass accidentally
+hid behind the optional account feature.
+
+**Checked:** confirmed on the phone.
+
 ---
 
 ## Backlog
