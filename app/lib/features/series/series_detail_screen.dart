@@ -227,7 +227,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                             padding: const EdgeInsets.all(14),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: _details(context, series, info, episodes),
+                              children: _details(context, series, info, episodes, compact: true),
                             ),
                           ),
                           if (episodes.isNotEmpty)
@@ -280,7 +280,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                             padding: const EdgeInsets.all(22),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: _details(context, series, info, episodes),
+                              children: _details(context, series, info, episodes, compact: false),
                             ),
                           ),
                         ),
@@ -324,22 +324,49 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     BuildContext context,
     Series series,
     SeriesInfo? info,
-    List<Episode> episodes,
-  ) {
+    List<Episode> episodes, {
+    required bool compact,
+  }) {
     final palette = context.palette;
     return <Widget>[
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 116,
+            width: compact ? 108 : 116,
             child: AspectRatio(
               aspectRatio: 2 / 3,
-              child: SmartImage(
-                path: series.cover,
-                fallbackText: series.name,
-                showBorder: true,
-                borderRadius: 8,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: SmartImage(
+                      path: series.cover,
+                      fallbackText: series.name,
+                      showBorder: true,
+                      borderRadius: 8,
+                    ),
+                  ),
+                  if (compact)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: GestureDetector(
+                        onTap: _toggleFavorite,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _favorite ? Icons.favorite : Icons.favorite_border,
+                            size: 17,
+                            color: _favorite ? AppColors.red : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -352,10 +379,18 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   series.name,
                   style: TextStyle(
                     color: palette.accent,
-                    fontSize: 17,
+                    fontSize: compact ? 22 : 17,
                     fontWeight: FontWeight.w700,
+                    height: 1.15,
                   ),
                 ),
+                if (compact && series.genre.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    series.genre,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 if (series.rating5Based > 0)
                   Row(
@@ -413,30 +448,43 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         ],
       ),
       const SizedBox(height: 16),
-      Row(
-        children: [
-          Expanded(
-            child: AccentButton(
-              label: 'Play first episode',
-              icon: Icons.play_arrow,
-              onPressed: episodes.isEmpty
-                  ? null
-                  : () => _play(episodes.first, series),
-            ),
+      if (compact)
+        SizedBox(
+          width: double.infinity,
+          child: AccentButton(
+            label: 'Play first episode',
+            icon: Icons.play_arrow,
+            large: true,
+            onPressed: episodes.isEmpty
+                ? null
+                : () => _play(episodes.first, series),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: _toggleFavorite,
-            tooltip: _favorite
-                ? 'Remove from favourites'
-                : 'Add to favourites',
-            icon: Icon(
-              _favorite ? Icons.favorite : Icons.favorite_border,
-              color: _favorite ? AppColors.red : AppColors.textMuted,
+        )
+      else
+        Row(
+          children: [
+            Expanded(
+              child: AccentButton(
+                label: 'Play first episode',
+                icon: Icons.play_arrow,
+                onPressed: episodes.isEmpty
+                    ? null
+                    : () => _play(episodes.first, series),
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(width: 8),
+            IconButton(
+              onPressed: _toggleFavorite,
+              tooltip: _favorite
+                  ? 'Remove from favourites'
+                  : 'Add to favourites',
+              icon: Icon(
+                _favorite ? Icons.favorite : Icons.favorite_border,
+                color: _favorite ? AppColors.red : AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
       if (series.plot.isNotEmpty) ...[
         const SizedBox(height: 18),
         Text(
@@ -458,7 +506,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           ),
         ),
       ],
-      if (series.genre.isNotEmpty) ...[
+      if (series.genre.isNotEmpty && !compact) ...[
         const SizedBox(height: 12),
         InfoRow(label: 'Genre', value: series.genre),
       ],

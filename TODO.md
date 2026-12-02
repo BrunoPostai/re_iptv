@@ -1196,6 +1196,22 @@ Continue watching, `FILMES: LANÇAMENTOS` and `FILMES: NOVIDADES`.
 **To check:** See all on a category, then the grid button back; search a title
 and clear it; open a film and confirm the resume shelf updates on return.
 
+## 37. The phone series page matches the movie page — `[~]`
+
+The series detail still used the narrow 17sp header with the favourite button
+beside Play. On a phone it now matches the movie page: a 108dp poster with the
+heart on its corner, a 22sp title, the genre directly underneath, rating and
+date, the season picker, and a full-width 50dp **Play first episode**. The
+episode rows and desktop layout are unchanged.
+
+**Done:** the compact header takes the larger type and full-width action;
+desktop keeps the 116dp poster, 17sp title and inline favourite. Verified on the
+Nothing Phone (2) with Vincenzo: header, plot, cast and episode rows.
+
+**To check:** a series with several seasons — the picker should switch the list;
+Play first episode should resume/start the first episode; the heart should
+toggle from the poster.
+
 ---
 
 ## Backlog
