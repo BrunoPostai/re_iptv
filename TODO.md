@@ -1123,6 +1123,25 @@ survives.
 and the query should survive. Check the same in the movies and series search, and on
 a device or rotation where the left and right insets are non-zero.
 
+## 33. A phone shell, and the home as a hero — `[~]`
+
+The app still opened like a desktop window on a phone: a grid of tiles for
+screens, and every destination pushed on top of the last. The redesign agreed
+from the mockups gives the phone a four-tab shell and a content home; the
+desktop keeps the tile home.
+
+**Done (phase 1):** `AppShell` holds Home, Live, Movies and Series in a bottom
+bar, building each tab on first visit so the app no longer loads all three
+catalogues at once. The top-left More menu carries Replay, Search, Playlists,
+Settings and Account. `MainShell` uses this shell on a phone and the existing
+tile home on desktop. Home is now a continue-watching hero with horizontal
+Movie and Series shelves. The tab icons and labels are all visible, and the
+player/movie/series/search screens are unchanged for now.
+
+**To check:** on the phone, the app opens on Home, the four tabs switch without
+reloading each other, More opens the five destinations, and the desktop build
+still opens the tile home with its title bar.
+
 ---
 
 ## Backlog

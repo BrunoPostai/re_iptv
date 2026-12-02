@@ -23,10 +23,18 @@ import '../series/series_detail_screen.dart';
 /// Shared catalogue browser used by the Movies and Series screens:
 /// category sidebar, search, sort and a poster grid.
 class ContentBrowserScreen extends StatelessWidget {
-  const ContentBrowserScreen({super.key, required this.kind, required this.heading});
+  const ContentBrowserScreen({
+    super.key,
+    required this.kind,
+    required this.heading,
+    this.onMenu,
+  });
 
   final ContentKind kind;
   final String heading;
+
+  /// Opens the shell's More menu. Null when this screen is pushed on its own.
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -37,16 +45,17 @@ class ContentBrowserScreen extends StatelessWidget {
         getIt<ContentRepository>(),
         getIt<PlaylistRepository>(),
       )..add(ContentStarted(kind, sortType: settings.sortType)),
-      child: _BrowserBody(kind: kind, heading: heading),
+      child: _BrowserBody(kind: kind, heading: heading, onMenu: onMenu),
     );
   }
 }
 
 class _BrowserBody extends StatefulWidget {
-  const _BrowserBody({required this.kind, required this.heading});
+  const _BrowserBody({required this.kind, required this.heading, this.onMenu});
 
   final ContentKind kind;
   final String heading;
+  final VoidCallback? onMenu;
 
   @override
   State<_BrowserBody> createState() => _BrowserBodyState();
@@ -94,7 +103,10 @@ class _BrowserBodyState extends State<_BrowserBody> {
               AppTitleBar(
                 title: config.branding.windowTitle,
                 logo: settings.theme.logoSmallFor(config.branding),
-                onBack: () => Navigator.of(context).maybePop(),
+                onMenu: widget.onMenu,
+                onBack: widget.onMenu == null
+                    ? () => Navigator.of(context).maybePop()
+                    : null,
                 actions: [
                   if (compact)
                     IconButton(

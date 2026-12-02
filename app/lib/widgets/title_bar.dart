@@ -15,6 +15,7 @@ class AppTitleBar extends StatefulWidget implements PreferredSizeWidget {
     this.title,
     this.actions = const [],
     this.onBack,
+    this.onMenu,
     this.onSettings,
     this.showAccount = false,
     this.logo,
@@ -23,6 +24,10 @@ class AppTitleBar extends StatefulWidget implements PreferredSizeWidget {
   final String? title;
   final List<Widget> actions;
   final VoidCallback? onBack;
+
+  /// Opens the shell's More menu. Shown instead of Back on a root tab.
+  final VoidCallback? onMenu;
+
   final VoidCallback? onSettings;
   final bool showAccount;
   final String? logo;
@@ -85,7 +90,13 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
         child: Row(
           children: [
             const SizedBox(width: 8),
-            if (widget.onBack != null)
+            if (widget.onMenu != null)
+              _BarButton(
+                icon: Icons.menu,
+                onTap: () => widget.onMenu?.call(),
+                tooltip: 'More',
+              )
+            else if (widget.onBack != null)
               _BarButton(
                 icon: Icons.arrow_back_ios_new,
                 onTap: () => widget.onBack?.call(),

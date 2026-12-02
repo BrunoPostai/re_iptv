@@ -29,7 +29,10 @@ import '../player/player_screen.dart';
 
 /// Live TV: category sidebar, channel list and a details/EPG panel.
 class LiveScreen extends StatelessWidget {
-  const LiveScreen({super.key});
+  const LiveScreen({super.key, this.onMenu});
+
+  /// Opens the shell's More menu. Null when this screen is pushed on its own.
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -39,13 +42,15 @@ class LiveScreen extends StatelessWidget {
         getIt<ContentRepository>(),
         getIt<PlaylistRepository>(),
       )..add(ContentStarted(ContentKind.live, sortType: settings.sortType)),
-      child: const _LiveBody(),
+      child: _LiveBody(onMenu: onMenu),
     );
   }
 }
 
 class _LiveBody extends StatefulWidget {
-  const _LiveBody();
+  const _LiveBody({this.onMenu});
+
+  final VoidCallback? onMenu;
 
   @override
   State<_LiveBody> createState() => _LiveBodyState();
@@ -293,13 +298,12 @@ class _LiveBodyState extends State<_LiveBody> {
                 AppTitleBar(
                   title: config.branding.windowTitle,
                   logo: settings.theme.logoSmallFor(config.branding),
-                  onBack: () {
-                    if (compact && _selected != null) {
-                      _clearSelection();
-                      return;
-                    }
-                    Navigator.of(context).maybePop();
-                  },
+                  onMenu: compact && _selected != null ? null : widget.onMenu,
+                  onBack: compact && _selected != null
+                      ? _clearSelection
+                      : (widget.onMenu == null
+                          ? () => Navigator.of(context).maybePop()
+                          : null),
                   actions: [
                     if (compact)
                       IconButton(

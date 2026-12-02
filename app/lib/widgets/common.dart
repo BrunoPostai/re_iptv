@@ -305,6 +305,7 @@ class AccentButton extends StatelessWidget {
     this.onPressed,
     this.color,
     this.compact = false,
+    this.large = false,
   });
 
   final String label;
@@ -315,6 +316,10 @@ class AccentButton extends StatelessWidget {
   final Color? color;
   final bool compact;
 
+  /// A taller button with a larger label, for a page's primary action on a
+  /// phone.
+  final bool large;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -324,14 +329,20 @@ class AccentButton extends StatelessWidget {
     final ink = inkOn(fill);
     return ElevatedButton.icon(
       onPressed: onPressed,
-      icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 16),
-      label: Text(label, style: TextStyle(fontSize: compact ? 12 : 13)),
+      icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: large ? 20 : 16),
+      label: Text(
+        label,
+        style: TextStyle(fontSize: large ? 16 : (compact ? 12 : 13)),
+      ),
       style: ElevatedButton.styleFrom(
         backgroundColor: fill,
         foregroundColor: ink,
         disabledBackgroundColor: fill.withValues(alpha: 0.35),
         elevation: 0,
-        padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18, vertical: compact ? 8 : 11),
+        minimumSize: large ? const Size(0, 50) : null,
+        padding: large
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 14)
+            : EdgeInsets.symmetric(horizontal: compact ? 12 : 18, vertical: compact ? 8 : 11),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),
     );

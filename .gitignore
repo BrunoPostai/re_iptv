@@ -43,3 +43,6 @@ Thumbs.db
 # Python bytecode from tools/
 __pycache__/
 *.pyc
+
+# Superpowers brainstorm mockups
+.superpowers/

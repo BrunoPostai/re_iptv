@@ -11,7 +11,7 @@ import '../../core/di/injector.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/storage/app_storage.dart';
 import '../../widgets/common.dart';
-import '../home_screen.dart';
+import '../shell/main_shell.dart';
 
 /// Boot screen: shows branding, local device identity and playlist sync
 /// progress, then hands over to the home screen.
@@ -58,7 +58,7 @@ class _SplashScreenState extends State<SplashScreen> {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, __, ___) => const HomeScreen(),
+        pageBuilder: (_, __, ___) => const MainShell(),
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
