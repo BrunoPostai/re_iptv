@@ -193,6 +193,7 @@ class ChannelRow extends StatefulWidget {
     this.onLongPress,
     this.locked = false,
     this.trailing,
+    this.selected = false,
   });
 
   final String name;
@@ -204,6 +205,7 @@ class ChannelRow extends StatefulWidget {
   final VoidCallback? onLongPress;
   final bool locked;
   final Widget? trailing;
+  final bool selected;
 
   @override
   State<ChannelRow> createState() => _ChannelRowState();
@@ -226,9 +228,17 @@ class _ChannelRowState extends State<ChannelRow> {
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.22),
+            color: widget.selected
+                ? palette.accent.withValues(alpha: 0.12)
+                : _hovered
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : Colors.black.withValues(alpha: 0.22),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: _hovered ? palette.accent.withValues(alpha: 0.55) : AppColors.divider),
+            border: Border.all(
+              color: widget.selected || _hovered
+                  ? palette.accent.withValues(alpha: 0.55)
+                  : AppColors.divider,
+            ),
           ),
           child: Row(
             children: [

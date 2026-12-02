@@ -298,12 +298,10 @@ class _LiveBodyState extends State<_LiveBody> {
                 AppTitleBar(
                   title: config.branding.windowTitle,
                   logo: settings.theme.logoSmallFor(config.branding),
-                  onMenu: compact && _selected != null ? null : widget.onMenu,
-                  onBack: compact && _selected != null
-                      ? _clearSelection
-                      : (widget.onMenu == null
-                          ? () => Navigator.of(context).maybePop()
-                          : null),
+                  onMenu: widget.onMenu,
+                  onBack: widget.onMenu == null
+                      ? () => Navigator.of(context).maybePop()
+                      : null,
                   actions: [
                     if (compact)
                       IconButton(
@@ -326,9 +324,12 @@ class _LiveBodyState extends State<_LiveBody> {
                 ),
                 Expanded(
                   child: compact
-                      ? (_selected == null
-                          ? _buildList(state)
-                          : _detailsPanel(width: null, hidden: settings.isHidden))
+                      ? Column(
+                          children: [
+                            if (_selected != null) _compactPreview(settings.isHidden),
+                            Expanded(child: _buildList(state)),
+                          ],
+                        )
                       : Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -375,6 +376,80 @@ class _LiveBodyState extends State<_LiveBody> {
             isHidden: hidden,
           ),
         ),
+      ),
+    );
+  }
+
+  /// The phone's inline preview: the selected channel and its guide above the
+  /// channel list, which stays visible underneath.
+  Widget _compactPreview(bool Function(String id) hidden) {
+    final channel = _selected!;
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              _PreviewBox(
+                channel: channel,
+                preview: _preview,
+                sequence: _previewSequence,
+                locked: hidden(channel.categoryId),
+              ),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IconButton(
+                  tooltip: 'Close preview',
+                  onPressed: _clearSelection,
+                  icon: const Icon(Icons.close, size: 18, color: Colors.white),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.5),
+                    minimumSize: const Size(32, 32),
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  channel.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.accent,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (channel.hasArchive)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    'Catch up ${channel.archiveDuration}d',
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: () => _play(channel),
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: const Text('Watch', style: TextStyle(fontSize: 12.5)),
+                style: TextButton.styleFrom(foregroundColor: palette.accent),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 100,
+            child: _GuideList(epg: _epg, loading: _loadingEpg),
+          ),
+        ],
       ),
     );
   }
@@ -430,6 +505,7 @@ class _LiveBodyState extends State<_LiveBody> {
           name: channel.name,
           image: channel.icon,
           number: channel.num == 0 ? index + 1 : channel.num,
+          selected: _selected?.streamId == channel.streamId,
           locked: context.read<SettingsBloc>().state.isHidden(channel.categoryId),
           favorite: state.favorites.contains('${channel.streamId}'),
           onToggleFavorite: () =>

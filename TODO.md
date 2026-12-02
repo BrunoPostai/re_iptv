@@ -1230,6 +1230,23 @@ shows, and searching `god` grouped 18 movies.
 **To check:** tap a recent query and a Browse row; search a term that matches a
 channel and a series as well as films; clear the box to return to the landing.
 
+## 39. The phone live screen keeps the list under the preview — `[~]`
+
+Selecting a channel on a phone used to replace the channel list with the
+preview/guide page. L2 keeps one pane: the selected channel's muted preview and
+guide sit above the list, which stays visible and scrolls underneath. The
+selected row is tinted, and a small close button on the preview returns to the
+plain list. The title bar always keeps More; system back still clears the
+preview first. Desktop keeps its three-pane sidebar/list/panel layout.
+
+**Done:** `_compactPreview` renders the preview, channel name, catch-up badge,
+Watch button and a 100dp guide strip; `ChannelRow` gained a `selected` tint.
+Verified on the Nothing Phone (2): selecting `24HS: BOOBA` showed the preview,
+guide message, and the tinted first row with the list below.
+
+**To check:** preview a channel whose stream is live (the test channel was off
+air), scroll the list under it, press the close X and system back, then Watch.
+
 ---
 
 ## Backlog
