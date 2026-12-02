@@ -1250,6 +1250,25 @@ first row with the list filling the rest.
 **To check:** preview a channel whose stream is live (the test channel was off
 air), scroll the list under it, press the close X and system back, then Watch.
 
+## 40. The phone catch-up page is a timeline — `[~]`
+
+The phone catch-up page was the desktop form: a date picker, a time picker and a
+duration slider, with no sense of what was on. It is now one channel at a time,
+with day chips for the last days the channel keeps and a vertical programme
+timeline for today. Tapping a programme plays that timeshift, using its own
+start and duration; a past day (or a channel with no guide) falls back to the
+manual start-time, duration and Play controls. The desktop keeps the side panel.
+
+**Done:** `_selectChannel` loads the channel's guide; `_ReplayTimeline` renders
+the day chips and programme rows with start/end times, title, description and
+length, marking the programme on air. `_play` now accepts an explicit start and
+duration for a programme. The phone build was installed and the empty state
+confirmed, but **this playlist reports no catch-up channels**, so the timeline
+could not be exercised on the real device.
+
+**To check:** with a playlist that has archive channels — pick one, switch days,
+tap a programme, then use a past day's manual time and Play.
+
 ---
 
 ## Backlog
