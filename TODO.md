@@ -1,9 +1,9 @@
 # TODO
 
-Open work on the player. `[ ]` open Â· `[~]` implemented, needs checking on a real
-playlist Â· `[x]` done.
+Open work on the player. `[ ]` open · `[~]` implemented, needs checking on a real
+playlist · `[x]` done.
 
-## 1. Programme guide is wrong â€” `[x]`
+## 1. Programme guide is wrong — `[x]`
 
 The EPG panel in **Live TV** showed gibberish titles and was empty for most
 channels. Five separate causes were found and fixed:
@@ -24,8 +24,8 @@ times match the channel, and the **NOW** row is the one actually on air.
 
 **Checked:** confirmed against the real playlist through the same
 `XtreamSource.shortEpg` the app calls, sampling 12 channels across the list
-(1 Dec 2026). Every channel that returned listings had readable titles â€” no
-base64 left over and no unusable times â€” and the programme marked **NOW**
+(1 Dec 2026). Every channel that returned listings had readable titles — no
+base64 left over and no unusable times — and the programme marked **NOW**
 matched the local clock (20:59: Globo `19:30 - 21:10`, SporTV `20:25 - 22:25`).
 Times that run past midnight parsed and sorted correctly (`22:25 - 00:30`, then
 `00:30 - 01:30`). The channels that came up empty are the provider's answer,
@@ -33,13 +33,13 @@ not a parse failure: both endpoints returned HTTP 200 with
 `"epg_listings": []` for each of them. Repeat with
 `dart run tool/epg_check.dart [limit]`.
 
-## 2. Live preview with an "offline" placeholder â€” `[x]`
+## 2. Live preview with an "offline" placeholder — `[x]`
 
 Selecting a channel now previews it inline in the details panel, replacing the
 static logo:
 
-- stream starts â†’ it plays, muted, with a speaker button to unmute;
-- stream unavailable, errors, or reports nothing within 12 seconds â†’ a
+- stream starts → it plays, muted, with a speaker button to unmute;
+- stream unavailable, errors, or reports nothing within 12 seconds → a
   "Nothing on air right now / Check back later" card over the dimmed channel
   logo;
 - pressing **Watch** stops the preview so it never plays underneath the full
@@ -50,28 +50,28 @@ appears), then press Watch (no double audio).
 
 **Checked:** confirmed.
 
-## 3. Default volume 20%, not 100% â€” `[x]`
+## 3. Default volume 20%, not 100% — `[x]`
 
 `PlayerState.volume` defaulted to 100 and nothing set it on open. Streams now
 open at `player.default_volume` (20 in `app_config.json`), and the value is
 adjustable from the new **Volume** tile in Settings, which is remembered.
 
-## 4. Drag the window while a video plays â€” `[x]`
+## 4. Drag the window while a video plays — `[x]`
 
 The player route is frameless with no title bar, so the window could not be
 moved during playback. Both the player overlay's top bar and an invisible strip
 along the top edge (for when the overlay has faded out) now drag the window, and
 double-clicking still maximises.
 
-## 5. Brand as REIPTV â€” `[x]`
+## 5. Brand as REIPTV — `[x]`
 
 The visible name is now **REIPTV** (window title, splash, in-app titles), and the
 placeholder artwork was regenerated with an `REIPTV` wordmark. The Dart package
-and the executable are unchanged (`re_iptv` / `re_iptv.exe`) â€” see
+and the executable are unchanged (`re_iptv` / `re_iptv.exe`) — see
 [docs/PERSONALIZING.md](docs/PERSONALIZING.md#renaming-the-application-itself) to
 go further.
 
-## 6. Live playback stability â€” `[x]`
+## 6. Live playback stability — `[x]`
 
 Live TV felt heavy on large playlists. Four app-side causes of that were fixed:
 
@@ -79,14 +79,14 @@ Live TV felt heavy on large playlists. Four app-side causes of that were fixed:
 |---|---|
 | Every channel tapped built a new libmpv player (32 MB buffer) and disposed the old one without awaiting it, churning native players and connections while browsing | the preview box now reuses **one** player for the screen and just re-opens the stream on it |
 | Selecting a channel opened a stream and asked for its guide immediately, so running down the list started playback for every row | preview and guide wait 350 ms for the selection to settle; stale guide replies are discarded |
-| Returning from the player reloaded the whole catalogue â€” re-reading and re-decoding every channel â€” although only watch state had changed | the new `ContentWatchStateReloaded` event refreshes favourites/continue-watching only |
+| Returning from the player reloaded the whole catalogue — re-reading and re-decoding every channel — although only watch state had changed | the new `ContentWatchStateReloaded` event refreshes favourites/continue-watching only |
 | The player *and the preview box* rebuilt the video surface on every position tick libmpv emits (several a second) | the video is built outside the reactive subtree, and position ticks are ignored for live (which has no scrubber); the preview box only rebuilds on play/error/volume changes |
 
 **To check:** browse a long channel list (few or no streams should open), leave
 one channel previewing, open **Watch** and come back (the list should come back
 without a pause), and confirm audio/subtitle/fullscreen controls still work.
 
-**Checked:** confirmed â€” live playback is fine on the real playlist.
+**Checked:** confirmed — live playback is fine on the real playlist.
 While a channel plays, press **I** or the gauge button to bring up the stats
 overlay described below.
 
@@ -102,21 +102,21 @@ the obvious knobs are **already set** and do not need touching:
 | `cache` / `cache-on-disk` | `yes` / `yes` | `media_kit` |
 | `demuxer-max-bytes` / `-back-bytes` | 32 MB (from `bufferSize`) | `media_kit` |
 | `network-timeout` | `5` | `media_kit` |
-| `demuxer-lavf-o` | `seg_max_retry=5`, `strict=experimental`, `allowed_extensions=ALL`, `protocol_whitelist=[â€¦]` | `media_kit` |
-| `hr-seek`, `scale`/`dscale=bilinear`, `dither=no` | â€” | `media_kit` |
+| `demuxer-lavf-o` | `seg_max_retry=5`, `strict=experimental`, `allowed_extensions=ALL`, `protocol_whitelist=[…]` | `media_kit` |
+| `hr-seek`, `scale`/`dscale=bilinear`, `dither=no` | — | `media_kit` |
 
 So if a **single untouched stream** still stutters, hardware decoding and caching
-are not the cause â€” it is the stream, the network path to the provider, or
+are not the cause — it is the stream, the network path to the provider, or
 decoder/display load.
 
 `player.hardware_decoding` now drives `hwdec` (`auto`/`no`), and
 `player.live_tuning` exposes the provider-dependent options listed below plus a
-free-form `properties` map â€” see `docs/PERSONALIZING.md`.
+free-form `properties` map — see `docs/PERSONALIZING.md`.
 
 ### Reading the stats overlay
 
-The player now has a stats overlay â€” the **I** key, or the gauge button in the
-controls â€” which reads these straight from mpv once a second:
+The player now has a stats overlay — the **I** key, or the gauge button in the
+controls — which reads these straight from mpv once a second:
 
 | Row | mpv property | What it tells you |
 |---|---|---|
@@ -128,11 +128,11 @@ controls â€” which reads these straight from mpv once a second:
 
 That is what tells the two cases apart:
 
-- **dropped frames with cache fill at 100%** â†’ decode or display cannot keep up
+- **dropped frames with cache fill at 100%** → decode or display cannot keep up
   (try `hwdec=no` to compare, or a lower resolution);
-- **cache fill falling below 100% with few dropped frames** â†’ the network or the
+- **cache fill falling below 100% with few dropped frames** → the network or the
   provider is starving the stream;
-- **Decoder says `no`** â†’ hardware decoding did not engage for that codec.
+- **Decoder says `no`** → hardware decoding did not engage for that codec.
 
 Nothing in this project should be changed on a hunch before that is measured.
 Note that `cache-on-disk=yes` on a live stream writes the cache to a temporary
@@ -149,9 +149,9 @@ What to try if the numbers point at the provider, now that they no longer need a
 rebuild: in `player.live_tuning`, `reconnect: true` for streams that drop
 mid-playback, `cache_on_disk: false` if the disks are busy, and `user_agent` set
 to the playlist's if the provider checks it. Apply one at a time and re-read the
-overlay after each â€” what fixes one provider can break another.
+overlay after each — what fixes one provider can break another.
 
-## 7. VOD browsing came back the expensive way â€” `[x]`
+## 7. VOD browsing came back the expensive way — `[x]`
 
 The same mistake that made Live TV feel heavy was still present on the VOD side,
 plus two smaller ones found next to it:
@@ -159,21 +159,21 @@ plus two smaller ones found next to it:
 | Cause | Fix |
 |---|---|
 | Backing out of a movie/series detail screen, and returning from the player on those screens, re-read and re-decoded the whole catalogue for what is only a watch-state change | all four sites now use `ContentWatchStateReloaded`; `ContentReloaded` had no callers left and is gone |
-| Category counts rescanned the entire catalogue once per category row, making every filter, sort and *keystroke* in search `O(categories Ã— items)` | counted in one pass |
-| The favourites row tested membership against a `List`, so it was `O(items Ã— favourites)` | tests against `state.favorites`, which is already a `Set` |
-| `Dio` was created without timeouts, so a provider that stops answering hangs the caller â€” and the guide's two-endpoint fallback never reaches its second endpoint | one shared client in `core/utils/http.dart` with a 15 s connect and 30 s receive timeout |
-| While a movie or an episode played, every position tick (several a second) rebuilt the whole overlay â€” progress bar, buttons, volume slider â€” when only the scrubber and the elapsed time had changed | the overlay ignores a position-only change for every kind now; the scrubber and the label read the state through `_PositionBuilder`, so a tick repaints two widgets |
+| Category counts rescanned the entire catalogue once per category row, making every filter, sort and *keystroke* in search `O(categories × items)` | counted in one pass |
+| The favourites row tested membership against a `List`, so it was `O(items × favourites)` | tests against `state.favorites`, which is already a `Set` |
+| `Dio` was created without timeouts, so a provider that stops answering hangs the caller — and the guide's two-endpoint fallback never reaches its second endpoint | one shared client in `core/utils/http.dart` with a 15 s connect and 30 s receive timeout |
+| While a movie or an episode played, every position tick (several a second) rebuilt the whole overlay — progress bar, buttons, volume slider — when only the scrubber and the elapsed time had changed | the overlay ignores a position-only change for every kind now; the scrubber and the label read the state through `_PositionBuilder`, so a tick repaints two widgets |
 
 **To check:** open a movie, back out (the grid should return without a pause),
 play one and come back, and type in search on a large playlist. If a provider is
-normally slow to connect, the new timeouts are the thing to watch â€” they are
+normally slow to connect, the new timeouts are the thing to watch — they are
 generous on purpose.
 
-**Checked:** confirmed â€” the grids return without a pause.
+**Checked:** confirmed — the grids return without a pause.
 
 ---
 
-## 8. The catalogue no longer decodes on the UI isolate â€” `[x]`
+## 8. The catalogue no longer decodes on the UI isolate — `[x]`
 
 `AppStorage` ran `json.decode` and then built a model per entry for the whole
 catalogue on the isolate that draws the frame. On a large playlist that is tens
@@ -181,14 +181,14 @@ of thousands of strings and objects blocking the UI, which is what made opening
 the app, switching playlists and moving between Live, Films and Series stall
 before anything appeared.
 
-The four catalogue reads â€” `channels`, `movies`, `series`, `categories` â€” now go
+The four catalogue reads — `channels`, `movies`, `series`, `categories` — now go
 through `compute`, so the parsing and the model building happen in a short-lived
 background isolate. A corrupt or empty store still degrades to an empty list, and
 `app/test/app_storage_test.dart` round-trips all four shapes through a real box to
 prove the models survive being copied across the boundary.
 
 The finished list is still copied back to the UI isolate, so this is not free on
-a very large catalogue â€” the parsing and the map lookups are simply no longer
+a very large catalogue — the parsing and the map lookups are simply no longer
 spent there.
 
 **Deliberately not moved:** `json.encode` when saving after a sync. Getting the
@@ -201,11 +201,11 @@ progress spinner.
 A catalogue that is never read twice is never copied twice, so `ContentRepository`
 holds the decoded one for the playlist in use. Moving between Live, Films and
 Series is now instant instead of a fresh decode each way, and it takes the decode
-out of search entirely â€” every search read all three kinds out of their boxes in
+out of search entirely — every search read all three kinds out of their boxes in
 full, on top of its own debounce.
 
-Only one playlist is held, and each of the three writers to the store â€” `sync`,
-`clearPlaylistCache`, `clearEverything` â€” drops it. `sync` drops it *before* it
+Only one playlist is held, and each of the three writers to the store — `sync`,
+`clearPlaylistCache`, `clearEverything` — drops it. `sync` drops it *before* it
 writes, so a sync that fails halfway cannot leave the cache serving the catalogue
 it just half-replaced. `app/test/content_repository_test.dart` covers reading once,
 the per-kind category keys, the eviction, both clearing paths, the failed sync, and
@@ -214,13 +214,13 @@ that the lists handed out cannot be modified in place.
 ### Searching waits for typing to pause
 
 Filtering lower-cases the name of every item in the catalogue and a query change
-arrives on every keystroke, so a query is now held back until typing stops â€” the
+arrives on every keystroke, so a query is now held back until typing stops — the
 same 320 ms the search screen already used (`searchDebounce`). The query itself is
 recorded straight away, a later keystroke supersedes the one that is waiting, and
 selecting a category or switching kind drops the pending filter entirely. A burst
 therefore costs one pass, and it is the last query that is filtered for.
 `app/test/content_bloc_test.dart` covers the deferral, the burst and the category
-change â€” the first two fail if the filter runs per keystroke, which is how they
+change — the first two fail if the filter runs per keystroke, which is how they
 were checked.
 
 **To check:** type in the browse search box on a large playlist. The list should
@@ -231,11 +231,11 @@ should bring everything back.
 
 ---
 
-## 9. No key did anything in the player â€” `[x]`
+## 9. No key did anything in the player — `[x]`
 
 `I` (stats), `F` (fullscreen), space, the arrow keys and `Escape` all did nothing,
 while every button on the same overlay worked. The handler was reading the player's
-bloc out of the widget tree â€” `context.read<PlayerBloc>()` â€” but this screen
+bloc out of the widget tree — `context.read<PlayerBloc>()` — but this screen
 *creates* that `BlocProvider` in its own `build`, so the `State`'s context sits
 above it. The read threw `ProviderNotFoundException` before the switch was ever
 reached, on every key press, in a release build where nothing listens for it.
@@ -250,37 +250,37 @@ owns it. Physical-key matching for `F`/`I` stays, so the shortcuts still work on
 keyboard that does not put those letters where they are labelled.
 
 **To check:** in the player, `I` shows the stats read-out, `F` and `Escape` leave
-fullscreen â€” `Escape` closing the player when it is not fullscreen, space pausing,
+fullscreen — `Escape` closing the player when it is not fullscreen, space pausing,
 and the arrows seeking ten seconds either way.
 
 **Checked:** confirmed in the running Windows build (1 Dec 2026) while a film from
 the real playlist played: `I` brought up the stats overlay, `F` took the window
-fullscreen (1920Ã—1080) and `Escape` brought it back, a second `Escape` closed the
-player onto the film's page, `Space` paused it at 00:36, and `â†’`/`â†` moved ten
-seconds either way. There is no key for muting â€” the speaker icon is the only
+fullscreen (1920×1080) and `Escape` brought it back, a second `Escape` closed the
+player onto the film's page, `Space` paused it at 00:36, and `→`/`←` moved ten
+seconds either way. There is no key for muting — the speaker icon is the only
 control for that.
 
 ---
 
-## 10. A film started again instead of resuming â€” `[x]`
+## 10. A film started again instead of resuming — `[x]`
 
 Four separate faults, and it took all four to keep a film from resuming:
 
 1. **Nothing was written.** Progress was saved only when the player screen was
    disposed or the film finished. The app's close button closes the window, and
-   closing a window destroys it without ever unmounting the player's route â€” so
+   closing a window destroys it without ever unmounting the player's route — so
    quitting mid-film saved nothing at all. Backing out with the player's own
    button did save, as a write nothing waited for.
 2. **The saved position was never applied.** The player opened the stream and then
    immediately called `player.seek(startAt)`. `open` returns as soon as libmpv has
    been handed the file; for a network stream the file is still being opened for
-   seconds after that, and mpv drops a seek that arrives before it has one â€” this
+   seconds after that, and mpv drops a seek that arrives before it has one — this
    is `media_kit` #1215, "the video always ignores the `seek()` command and starts
    from `Duration.zero`". So every attempt at resuming was thrown away, which is
    why the fix for (1) on its own changed nothing.
 3. **The write had not landed yet.** The screens that push the player re-read the
    resume position the moment the route pops (`movie_detail_screen`, `series_detail_screen`),
-   and the write was made from `dispose` â€” a moment after that. Backing out of the
+   and the write was made from `dispose` — a moment after that. Backing out of the
    player onto the film's own page and pressing play again therefore read a list
    with nothing in it, while going back further, to the list, and opening the film
    again gave the write time to land and resumed correctly. That asymmetry is what
@@ -290,18 +290,18 @@ Four separate faults, and it took all four to keep a film from resuming:
    and that read was queued behind the provider's metadata call (`get_vod_info`,
    `get_series_info`). Right after a stream has closed that call can take seconds,
    and until it answered the page showed no bar and its play button started the
-   film over â€” while the *grid* showed the bar correctly, because the grid takes
+   film over — while the *grid* showed the bar correctly, because the grid takes
    its bars from the bloc's state, which needs no provider call. List right, page
    stale: that split is what pointed here.
 
-**Fixed:** progress is written as playback goes â€” every `progressSaveInterval`
+**Fixed:** progress is written as playback goes — every `progressSaveInterval`
 (10 s), after a seek, and on completion. Each write is queued behind the previous
 one, because a write reads the list it is about to replace and two at once could
 drop an entry. Leaving the player now saves first and waits for that write, so the
-page behind it already sees the new position â€” both the back button and `Escape`
+page behind it already sees the new position — both the back button and `Escape`
 go through `_exit()`. The resume position itself goes to libmpv inside the `Media`
 handed to `open`, which mpv applies in its `on_load` hook, before it starts
-decoding â€” the way libmpv is meant to be told. Since that does not stick for every
+decoding — the way libmpv is meant to be told. Since that does not stick for every
 stream, `PlayerBloc` also arms a one-shot check on the first duration the demuxer
 reports: a stream still sitting near its beginning two seconds later is seeked
 instead. It is looked at once, and never after the viewer seeks themselves. Live
@@ -310,13 +310,13 @@ streams and anything under 30 s are left alone, as before.
 A film watched to the end now drops its resume entry, so playing it again starts
 the film over rather than dropping the viewer on its last minute.
 
-The two detail screens now read their watch state â€” the favourite flag and the
-resume positions â€” on its own and straight from the local store, before and
+The two detail screens now read their watch state — the favourite flag and the
+resume positions — on its own and straight from the local store, before and
 independently of the metadata call, and re-read that part alone as the player
 pops. Nothing on the way to the bar waits on the provider any more.
 
-`Settings â†’ About` shows the running build (`data\app.so`'s timestamp). The exe
-keeps the date it was first built â€” all the Dart ships beside it â€” so the file
+`Settings → About` shows the running build (`data\app.so`'s timestamp). The exe
+keeps the date it was first built — all the Dart ships beside it — so the file
 name alone could not say whether a build had been replaced or a fix had failed.
 
 `app/test/content_repository_test.dart` pins the contract resume depends on: the id
@@ -326,35 +326,35 @@ entry to the front instead of adding a second one, and clearing one entry leaves
 the others alone.
 
 **To check:** play a film for a minute or two, then back out with the player's own
-button and press play again *from the film's page* â€” it should carry on where it
+button and press play again *from the film's page* — it should carry on where it
 stopped, and the **Continue watching** bar should be on that page the moment it
-appears. Same for an episode. Watch one through to the end and play it again â€” it
+appears. Same for an episode. Watch one through to the end and play it again — it
 should start over.
 
-**Still open:** nothing â€” the exact-on-close save this note used to ask for is now
-implemented (see Â§13). A write still only lands every ten seconds *while* playing;
+**Still open:** nothing — the exact-on-close save this note used to ask for is now
+implemented (see §13). A write still only lands every ten seconds *while* playing;
 the close itself is what catches the last one.
 
 ---
 
-## 11. The guide was requested again on every channel switch â€” `[x]`
+## 11. The guide was requested again on every channel switch — `[x]`
 
 The guide in **Live TV** asked the panel for the selected channel's listings on
-every selection â€” the same day's listings, however often the viewer moved between
-channels â€” and each request lands exactly when a stream is being opened, which is
+every selection — the same day's listings, however often the viewer moved between
+channels — and each request lands exactly when a stream is being opened, which is
 already the slowest part of picking a channel.
 
 **Fixed:** the repository keeps a channel's guide for the day it was fetched for
 (`epgCacheLimit` channels, the oldest dropped), and two lookups of one channel in
 flight at once share a single request. A panel that answers with no listings at
-all is remembered for `epgEmptyRetry` â€” ten minutes, not the day â€” because an
+all is remembered for `epgEmptyRetry` — ten minutes, not the day — because an
 empty answer is as likely to be a request that failed as a channel without a
 guide. The screen also fetches the guide for the `epgPrefetchAhead` channels
 *below* the selection in the background, `epgPrefetchGap` apart, stopping the
 moment the selection moves: the next row down is the likeliest pick.
 
-The request itself is unchanged â€” the full day's table (`get_simple_data_table`)
-first, the short guide as fallback â€” which is what the earlier guide fixes
+The request itself is unchanged — the full day's table (`get_simple_data_table`)
+first, the short guide as fallback — which is what the earlier guide fixes
 established.
 
 `app/test/content_repository_test.dart` counts what the repository asks its source
@@ -376,7 +376,7 @@ own; it fills the same cache these checks exercise.
 **Still open:** nothing. The listings are kept in the playlist's content box as well
 as in memory now, so a restart no longer re-asks the panel for every channel:
 
-* one entry per channel per day, keyed `epg-<date>-<streamId>` â€” the day is in the
+* one entry per channel per day, keyed `epg-<date>-<streamId>` — the day is in the
   key, so an entry from a day that has passed is found and dropped without a single
   value being read, and that sweep runs once a session, when the guide is first
   looked at;
@@ -387,7 +387,7 @@ as in memory now, so a restart no longer re-asks the panel for every channel:
 * an empty answer is never written, because a panel that answered with nothing is
   asked again rather than remembered for the day;
 * the day is read at each use rather than fixed, so an app left running across
-  midnight files the new day's listings under the new day â€” a guide fetched before
+  midnight files the new day's listings under the new day — a guide fetched before
   midnight is no longer served after it.
 
 Every visit to the store is best-effort: the store is an optimisation, and a box
@@ -399,7 +399,7 @@ base64 text and unix times have already been decoded by then.
 `app/test/content_repository_test.dart` covers it: a guide outlives a restart with
 the panel asked zero times, an empty answer is asked for again after one, a listing
 stored for another day is dropped and refetched, and the store is held to
-`epgCacheLimit` channels â€” with the evicted one proving to be a real eviction by
+`epgCacheLimit` channels — with the evicted one proving to be a real eviction by
 costing a request when it is next picked.
 
 **To check:** pick through a few channels in **Live TV**, close the app, open it
@@ -410,164 +410,164 @@ today should still arrive as it does now.
 **Checked:** confirmed the same way, after closing and reopening the boxes (a
 restart as far as the store is concerned) and pointing the playlist at a port
 that cannot answer. The two channels fetched before the restart still came back
-(8 and 7 programmes), while a channel that was never fetched came back empty â€” so
+(8 and 7 programmes), while a channel that was never fetched came back empty — so
 the guides were read from the box, not the panel.
 
 ---
 
-## 12. The watched marker never showed â€” `[x]`
+## 12. The watched marker never showed — `[x]`
 
 The original client puts a green **watched check** on the poster of a film or
 series that has been watched through to the end (`docs/analysis/05-ui-screens.md`,
-Movies grid), and `PosterCard` has had the parameter for it from the start â€” but
+Movies grid), and `PosterCard` has had the parameter for it from the start — but
 no screen ever passed `watched:`, so the check could not appear on anything. The
 lists behind it were written and never read.
 
 Worse, what was written was wrong: the player marked **films** for both kinds, so
-an episode recorded *its own* stream id in `watched-movies` â€” a film that was
+an episode recorded *its own* stream id in `watched-movies` — a film that was
 never played would have shown the check, while its series showed nothing.
 
 **Fixed:** the player files a watched item where it belongs
 (`ContentRepository.watchedEntry`): a film under its own id, an episode under its
 **series'** id, a channel under its own. The bloc reads the watched list for the
-kind in view alongside favourites and resume positions â€” on load and on
+kind in view alongside favourites and resume positions — on load and on
 `ContentWatchStateReloaded`, which the detail screens already dispatch as the
-player pops â€” and the Movies and Series grids pass it to their poster cards.
+player pops — and the Movies and Series grids pass it to their poster cards.
 
 `app/test/content_repository_test.dart` pins the mapping and the read: watching an
 episode leaves the series list holding the series id and the film list untouched,
 which is what the grid's check is looked up by.
 
-**To check:** watch a film to the end â€” its poster should gain the green check,
+**To check:** watch a film to the end — its poster should gain the green check,
 and with it the resume bar should be gone. Do the same with an episode: the check
 should appear on its **series** poster, not on any film.
 
 **Checked:** confirmed in the running Windows build (1 Dec 2026). *O que se
-esconde no silÃªncio*, which had no check, was played to the end: its poster gained
+esconde no silêncio*, which had no check, was played to the end: its poster gained
 the green check and its resume bar was gone. *1 Contra Todos* S1E1 was played to
 the end too, and its series poster carries the check. The mapping itself is pinned
 by `content_repository_test`.
 
 **Still open:** live channels mark themselves watched on exit with nothing reading
 it; the original shows no check on a channel row, so that list stays unused. (The
-search results were the other half of this and are done â€” see Â§15.)
+search results were the other half of this and are done — see §15.)
 
 ---
 
-## 13. Closing the window lost the last ten seconds â€” `[x]`
+## 13. Closing the window lost the last ten seconds — `[x]`
 
-Progress is now written as playback goes (Â§10), so closing the window mid-film
+Progress is now written as playback goes (§10), so closing the window mid-film
 leaves a resume that is at most one `progressSaveInterval` (10 s) behind where the
 viewer stopped. The close button closes the *window*, and closing a window
-destroys it without ever unmounting the player's route â€” so the write queued by
+destroys it without ever unmounting the player's route — so the write queued by
 `dispose` (the exact position, and a completion) never happened.
 
 **Fixed:** while the player is open it asks `window_manager` to hold the close
 (`setPreventClose(true)`), and the close request is answered in `onWindowClose`:
 flush the position, then `destroy()` the window itself. The write is given two
-seconds and the window is handed back whatever happens â€” a close held open by a
+seconds and the window is handed back whatever happens — a close held open by a
 write that never finishes is an app that cannot be quit. The hold is dropped in
 `dispose` too, so leaving the player normally leaves the window closable.
 
-**To check:** pause a film a minute in and close the app â€” from the player's own
-close button (Â§16) or the title bar â€” start the app again and open the film: it
+**To check:** pause a film a minute in and close the app — from the player's own
+close button (§16) or the title bar — start the app again and open the film: it
 should resume within a second or two of where it was left, not ten seconds earlier.
 
-**Checked:** confirmed â€” the film came back where it was stopped.
+**Checked:** confirmed — the film came back where it was stopped.
 
 ---
 
-## 14. One volume for everything â€” `[x]`
+## 14. One volume for everything — `[x]`
 
-The volume was rebuilt as two remembered ones â€” live apart from films â€” and that
+The volume was rebuilt as two remembered ones — live apart from films — and that
 was wrong: set 40% on a channel and the next film came back at 20%, which reads as
 a bug however it is argued (reported exactly that way). A volume is a volume.
 
 **Fixed:** one remembered volume (`StoreKeys.volume`). The player opens at it,
 whatever the stream, and writes back only when the volume actually changes
 (`VolumeChanged`), so a stream's own opening volume is not rewritten on every
-position tick. `Settings â†’ volume` has a single slider for it, and the value shown
+position tick. `Settings → volume` has a single slider for it, and the value shown
 on the tile is that one number.
 
 `app/test/settings_bloc_test.dart` pins it: the last volume wins whatever it was
 set on, an out-of-range value is clamped before it is stored, and it survives a
 restart.
 
-**To check:** set 40% while watching a channel, leave, open a film â€” it should open
+**To check:** set 40% while watching a channel, leave, open a film — it should open
 at 40%. Set 65% while watching a film; the next channel should open at 65%.
 
 Note: the live **preview** still opens muted and unmutes to the remembered volume
-without writing it back â€” a preview is not watched, so it does not get to set the
+without writing it back — a preview is not watched, so it does not get to set the
 level. Switching to the next episode inside the player keeps the volume too
 (`PlayerOpened.keepVolume`), rather than snapping back to the opening one.
 
 ---
 
-## 15. Search results knew nothing about the viewer â€” `[x]`
+## 15. Search results knew nothing about the viewer — `[x]`
 
-Â§12 left the search results without any watch state: a film that had been watched
+§12 left the search results without any watch state: a film that had been watched
 to the end carried no green check there, nothing showed as a favourite, and no
-poster had a resume bar â€” and they would have gone stale on the way back from a
-film even once they did, the same fault the detail page had in Â§10.
+poster had a resume bar — and they would have gone stale on the way back from a
+film even once they did, the same fault the detail page had in §10.
 
 **Fixed:** the search screen reads favourites, watched ids and resume positions for
-the three kinds (local store only â€” no provider calls) on open, and again each time
+the three kinds (local store only — no provider calls) on open, and again each time
 a channel, film or series page pops. Results carry the same marks as the grids they
 came from, and the star can be toggled from the results themselves.
 
-**To check:** search for a film you have watched to the end â€” it should show the
+**To check:** search for a film you have watched to the end — it should show the
 green check and no resume bar. Play a film's first minute from the results, back
 out to search: the poster should now have a resume bar, without searching again.
 
-**Checked:** confirmed â€” the green check appears on a watched film.
+**Checked:** confirmed — the green check appears on a watched film.
 
 ---
 
-## 16. The player had no window buttons â€” `[x]`
+## 16. The player had no window buttons — `[x]`
 
-Reported while testing Â§13: *there is no close button in title bar*. The app draws
+Reported while testing §13: *there is no close button in title bar*. The app draws
 its own title bar (`title_bar_style: custom`, so Windows draws none) and that bar
-does put minimise, maximise and close at its right-hand end â€” but the **player** is
+does put minimise, maximise and close at its right-hand end — but the **player** is
 a route on top of it with a top bar of its own, and that bar held nothing but a
 Back arrow. So while anything was playing there was no minimise and no close
 anywhere: the only way to quit the app mid-film was to leave the player first.
-That is the very case Â§13 is about, which made its own test impossible to run as
+That is the very case §13 is about, which made its own test impossible to run as
 written.
 
 **Fixed:** the player's top bar carries minimise and close, drawn like the title
 bar's own buttons (flat, the height of the bar, red on hover for close). Close goes
 through the same held close as the title bar, so the position is flushed before the
-window goes (Â§13) â€” quitting from the player is now the *best* way out of a film,
+window goes (§13) — quitting from the player is now the *best* way out of a film,
 not the worst. Maximise was deliberately left out at the time: double-clicking the
 top bar already toggled it, and it sat next to the overlay's own fullscreen toggle,
-which is a different thing. A viewer could not find it, though (Â§31), so the button
+which is a different thing. A viewer could not find it, though (§31), so the button
 was added.
 
-**To check:** while a film plays, move the mouse to the top of the screen â€” a `-`
-and an `âœ•` should appear at the right. `-` minimises, `âœ•` quits the app, and
+**To check:** while a film plays, move the mouse to the top of the screen — a `-`
+and an `✕` should appear at the right. `-` minimises, `✕` quits the app, and
 opening the film again resumes where it was.
 
-**Checked:** confirmed â€” this is how Â§13 was tested.
+**Checked:** confirmed — this is how §13 was tested.
 
 ---
 
-## 17. The end of an episode was a dead end â€” `[x]`
+## 17. The end of an episode was a dead end — `[x]`
 
 Reported: *when the episode ends it keeps loading and nothing happens*. Three
 things were wrong at once, and only together did they explain it:
 
-1. **The spinner never stopped** â€” see below: the first try at this did not work,
+1. **The spinner never stopped** — see below: the first try at this did not work,
    because the signal it was watching for never arrives.
 2. **The play button did nothing.** At the end of a file libmpv has nothing left to
    play from, so `playOrPause` was a no-op: the one button on screen did nothing.
    The button becomes **Play again** and sends `PlayerReplayed`, which seeks back to
-   the start first â€” which is why pressing play at the end of anything did nothing
+   the start first — which is why pressing play at the end of anything did nothing
    before, films included.
 3. **There was no next episode.** An episode's page is where the next one lived, so
    watching three in a row meant backing out and picking each one by hand.
 
-**Fixed:** the series page builds the whole series in season and episode order â€”
-sorted, so `Next` is the episode after this one even if the panel lists `1, 10, 2` â€”
+**Fixed:** the series page builds the whole series in season and episode order —
+sorted, so `Next` is the episode after this one even if the panel lists `1, 10, 2` —
 and hands it to the player as the item's `siblings` (a field `MediaItem` has had
 since the beginning and nothing filled in). The player opens the next or previous
 episode **on the same player** rather than pushing another route: the item being
@@ -577,21 +577,21 @@ number, not by the id the entry was filed under). The volume is kept across the
 switch (`PlayerOpened.keepVolume`) instead of snapping back to the opening volume,
 which would also have written that lower volume back to the settings.
 
-The overlay carries `â®` and `â­` around the play button when there is an episode
-either side, and at the end of a stream stays up â€” rather than fading after four
-seconds like a stale control bar â€” showing **Finished**, **Play again** and, when
-there is one, **Next episode** with its `SÂ·E` line underneath.
+The overlay carries `⏮` and `⏭` around the play button when there is an episode
+either side, and at the end of a stream stays up — rather than fading after four
+seconds like a stale control bar — showing **Finished**, **Play again** and, when
+there is one, **Next episode** with its `S·E` line underneath.
 
 **It still span.** Reported back: *when I end an ep it still spins and nothing
 happens, I should just exit the player*. The first attempt was watching for
-`completed` â€” and `completed` is never set for these streams. `media_kit` sets it
+`completed` — and `completed` is never set for these streams. `media_kit` sets it
 from mpv's `eof-reached`, and the panel never lets mpv reach it: the connection is
 held open at the end of a film, so mpv runs out of data, goes **idle** and waits.
 `media_kit` reports that idle state as `buffering`, which is precisely the spinner
 that would not stop, and with no `completed` there was no end card and nothing to
 press either. Every signal the first attempt used was one the stream never sent.
 
-**Fixed, second attempt:** `hasEndedPlayback()` â€” a stream within `_endSlack` (3 s)
+**Fixed, second attempt:** `hasEndedPlayback()` — a stream within `_endSlack` (3 s)
 of its **reported** end that is not playing normally has ended, whether mpv says so
 or not. Waiting for data counts as ended; a pause does not; a live channel or a clip
 under 30 s never ends this way; and a stream that plays *past* its reported end is
@@ -601,73 +601,73 @@ panel for the rest of a file that has ended instead of sitting on the connection
 `app/test/player_end_test.dart` pins all seven cases, that rule being exactly the
 kind of thing that is easy to get subtly wrong.
 
-The stats overlay (`I`) grew three rows for this class of hang â€” **End of file**,
-**Core idle**, **Waiting for data** â€” because "why did playback stop moving" is the
+The stats overlay (`I`) grew three rows for this class of hang — **End of file**,
+**Core idle**, **Waiting for data** — because "why did playback stop moving" is the
 question it exists to answer, and `eof-reached` is what separates the two ways mpv
 goes idle.
 
-**Checked:** confirmed â€” the spinner stops, **Finished** appears, and both the end
-of an episode and `â®`/`â­` work. The first attempt was watching for a signal these
+**Checked:** confirmed — the spinner stops, **Finished** appears, and both the end
+of an episode and `⏮`/`⏭` work. The first attempt was watching for a signal these
 streams never send, which is why it took a second pass and why the rule is pinned
 by a test rather than left to the next reader.
 
-**Still open:** nothing advances on its own at the end of an episode â€” the buttons
+**Still open:** nothing advances on its own at the end of an episode — the buttons
 are there, but the viewer presses them. Auto-advance (with a countdown) is the
 obvious next step if it is wanted.
 
 ---
 
-## 18. An episode's resume position was filed under an id nothing read â€” `[x]`
+## 18. An episode's resume position was filed under an id nothing read — `[x]`
 
 The player files an episode's progress under the series it belongs to and the
-stream id it was played by â€” `parentId:streamId` â€” and that stream id is derived
+stream id it was played by — `parentId:streamId` — and that stream id is derived
 from the provider's episode id, because the episode's own stream is what the panel
 is asked for by it. The series page looked the position up under
 `seriesId:episode.id` instead: the **raw** episode id, not the derived one.
 
 The two strings come out identical for any panel that numbers its episodes plainly,
 which is why nothing had caught it: they agreed by coincidence. On a panel that
-sends `e9`, or `007`, or a whole URL as an episode id â€” all of which are real â€” the
+sends `e9`, or `007`, or a whole URL as an episode id — all of which are real — the
 episode row had no progress bar and the episode started over from the top, however
 much of it had been watched.
 
-**Fixed:** the derivation lives on the model, beside the data it is about â€”
+**Fixed:** the derivation lives on the model, beside the data it is about —
 `Episode.streamId`, the parsed id with the episode number as its fallback, since
-that is the only other thing about an episode every panel sends â€” and the id format
+that is the only other thing about an episode every panel sends — and the id format
 lives in one place, `ContentRepository.episodeProgressId`, next to `watchedEntry`.
 The player writes it, and the series page's **Continue watching** bar and its
 episode rows read it. Nothing builds a `series:episode` string by hand any more.
 
 `app/test/content_repository_test.dart` pins the four shapes an episode id arrives
-in â€” `e9`, `007`, `42` and a URL â€” and reads the entry back from the store the way
+in — `e9`, `007`, `42` and a URL — and reads the entry back from the store the way
 the page reads it.
 
-**To check:** on this playlist nothing should look different â€” the bug only showed
+**To check:** on this playlist nothing should look different — the bug only showed
 on panels that number episodes oddly. Watching part of an episode and backing out
 should leave the progress bar on its row and carry on from there when pressed, same
 as before.
 
 ---
 
-## 19. An error about a stream that recovered stayed on screen â€” `[x]`
+## 19. An error about a stream that recovered stayed on screen — `[x]`
 
 libmpv reports errors as it opens a stream, and `media_kit` turns its error-level
 log lines into `Player.stream.error`: a connection reset while the stream was being
-opened, a codec that would not start. Several of them are survivable â€” the stream
-goes on to play â€” and the player kept the message until something else was opened.
+opened, a codec that would not start. Several of them are survivable — the stream
+goes on to play — and the player kept the message until something else was opened.
 A red box with libmpv's text therefore sat over video that was playing perfectly
 well, and only leaving the player or opening another stream took it down.
 
 **Fixed:** the message takes itself down. `_showErrorBriefly()` gives it
 `playerErrorVisible` (five seconds) and then clears it from the state, and
-`_clearErrorIfPlaying()` takes it down sooner when video is actually on screen â€”
-playing, and not waiting for data â€” because that is the contradiction: whatever was
+`_clearErrorIfPlaying()` takes it down sooner when video is actually on screen —
+playing, and not waiting for data — because that is the contradiction: whatever was
 logged, this stream is playing. Opening a stream still clears it outright, an empty
 log line is no longer treated as a message (it showed as an empty red box), and the
 card fades out rather than blinking away, so the message leaving looks deliberate.
 
 Both places that showed it gain: the player's card, and the live preview, which
-chooses its offline card from `state.error` too â€” a stale error there kept *Nothing
+chooses its offline card from `state.error` too — a stale error there kept *Nothing
 on air right now* over a preview that had started playing. A channel that really is
 off air is unchanged: the preview's own startup grace still marks it unavailable
 after twelve seconds.
@@ -680,7 +680,7 @@ never have an error sitting over it.
 showed the red message, and then, instead of a spinner forever, the **Not playing**
 card: what is left after `playerErrorVisible`, carrying the last message with
 **Try again** and **Close**. The message is stripped of the stream URL, because an
-Xtream live URL puts the account's username and password in the path â€” it reads
+Xtream live URL puts the account's username and password in the path — it reads
 `Failed to open the stream` now. Playback that did start never had the box over it.
 
 **Still open:** nothing. The player carries the unavailable card the preview already
@@ -690,7 +690,7 @@ card down, and the preview keeps its own card for a channel that never starts.
 
 ---
 
-## 20. Android is a platform now, and the live screen fits a phone â€” `[x]`
+## 20. Android is a platform now, and the live screen fits a phone — `[x]`
 
 The app could only be a Windows program, in the way that matters: `main.dart` called
 `windowManager.ensureInitialized()` and `waitUntilReadyToShow()` before the first
@@ -700,7 +700,7 @@ implementation, so on a phone the first of those threw `MissingPluginException` 
 the app ended before it drew anything.
 
 **Done:** `PlatformWindow` is the single place that touches it, and everything else
-asks it the one question â€” is there a window. The startup sequence sizes and shows
+asks it the one question — is there a window. The startup sequence sizes and shows
 one on the desktop only; the title bar keeps back, title and actions, drops minimise,
 maximise and close, and grows by the status bar inset the body was ignoring; the
 player's fullscreen hides the system bars instead of resizing a window; holding a
@@ -709,8 +709,8 @@ closed by a window button. `buildStamp()` reports `unknown` off Windows rather t
 dating the build by the phone's own files.
 
 The screens are the second half. `WindowClass` splits widths into compact below 600,
-medium below 1024 and expanded above it, so the desktop â€” never narrower than
-`window.min_width` 1024 â€” keeps the layout it had. The live screen was the first to
+medium below 1024 and expanded above it, so the desktop — never narrower than
+`window.min_width` 1024 — keeps the layout it had. The live screen was the first to
 use it: on a phone the 250 pixel category sidebar becomes a drawer and the 320 pixel
 details panel becomes the page, with back returning to the list. Catch Up then
 followed it pane for pane, because the two screens are the same shape and somebody
@@ -721,7 +721,7 @@ The heading row is where the rest of the change went. The desktop puts a heading
 search box and the sort order on one line; a phone cannot, because the search box
 alone is 250 of a 360 pixel line, so the heading keeps the controls beside it and the
 search box takes the line below. `ScreenHeader` is that one widget now, and it
-replaced four hand-written rows â€” live, catch up, movies/series and search.
+replaced four hand-written rows — live, catch up, movies/series and search.
 `SearchField` takes a null width, meaning fill the line you were given, because a
 stacked line has no width to give it.
 
@@ -729,7 +729,7 @@ The two detail pages came out differently, because they hold different things. A
 movie keeps its poster beside the text and shrinks it from 250 to 120, with the gaps
 and the padding to match. A series has more to show and cannot spare a 320 pixel
 column at all, so on a phone its details become the top of the page and the episodes
-follow them down it under an `EPISODES` heading â€” one scroll instead of two panes.
+follow them down it under an `EPISODES` heading — one scroll instead of two panes.
 
 Fixed widths were the other way this broke: a thing wider than the screen overflows
 rather than shrinks. `fitWidth` caps the settings dialogs (560, 460, 420 and 380
@@ -741,8 +741,8 @@ second skips stand in for the arrow keys where there is no keyboard. The keys st
 work; the two share one `_seekBy` so they cannot drift apart.
 
 Setting any of this up was its own afternoon: JDK 17 and the SDK live outside the
-project â€” `%USERPROFILE%\Android\jdk17` and `%USERPROFILE%\Android\sdk`, both
-pointed at by `flutter config` â€” and the build wants an NDK that the toolchain does
+project — `%USERPROFILE%\Android\jdk17` and `%USERPROFILE%\Android\sdk`, both
+pointed at by `flutter config` — and the build wants an NDK that the toolchain does
 not fetch for itself, so `ndk;28.2.13676358` was installed by hand. None of that
 belongs in the repository, which is why it is written down here.
 
@@ -759,49 +759,49 @@ fullscreen.
 
 **What the phone said:** the layout above was right, and three things were still
 wrong once it was in a hand. Android 15 draws the app edge to edge, so the navigation
-bar sat on top of the bottom of every page â€” `AppBackground` now pads its child by
+bar sat on top of the bottom of every page — `AppBackground` now pads its child by
 the system insets while the artwork behind it still reaches the edges. The home grid
 kept its fixed 132 pixel tiles, which is a stripe of background down each side and a
 seventh tile stranded on a row of its own; on a phone the tiles now divide the width
 three to a row, twelve pixels apart, which is what fits all seven on one screen. And
 the player still had to be asked for fullscreen, which is a desktop habit: where
 there is no window to resize it now opens with the system bars already hidden and
-gives them back as it closes. Home, Change Playlist, Live â€” list, preview and Watch
-â€” Catch Up and the player were walked on the phone; the rest of the screens are
+gives them back as it closes. Home, Change Playlist, Live — list, preview and Watch
+— Catch Up and the player were walked on the phone; the rest of the screens are
 still to come.
 
 **Still open:** the player's subtitle, audio and stats panels are still dialogs sized
 for a desktop, and seeking only goes ten seconds at a time rather than following a
-drag along the picture. The APK builds â€” 205 MB, because a debug build carries libmpv
-for four architectures â€” and it installs and plays on a phone; iOS still needs a Mac.
+drag along the picture. The APK builds — 205 MB, because a debug build carries libmpv
+for four architectures — and it installs and plays on a phone; iOS still needs a Mac.
 
 ---
 
-## 21. Every channel row showed a letter where its logo should be â€” `[x]`
+## 21. Every channel row showed a letter where its logo should be — `[x]`
 
 The first thing the phone showed that the desktop had not: every channel in the
 list was a single letter. `SmartImage` falls back to the first character of the name
-when an image will not load, so the fallback was doing its job â€” across the whole
+when an image will not load, so the fallback was doing its job — across the whole
 list, on a screen the port had only just started drawing. It looked like news,
 because the port was what had changed.
 
 It was not the port. The content cache pulled off the phone
 (`run-as com.reiptv.re_iptv cat files/localData/re-iptv-<id>.hive`) holds 84,084
 image URLs and every one of them points at a single CDN host that answers
-Cloudflare's `403` "Attention Required!" page â€” to the phone, to a desktop Chrome user
+Cloudflare's `403` "Attention Required!" page — to the phone, to a desktop Chrome user
 agent, to VLC's, to a Dalvik one. It refuses everyone, so the desktop had been showing
 the same letters. The same ids are served, `200 image/jpeg`, by the panel itself, at
 `/logo/<id>.jpg`: the playlist data names a host the provider has left behind, and
 nothing on our side can fix that but ignore it.
 
-**Done:** `Artwork` remembers the panel the active playlist talks to â€” set when a
+**Done:** `Artwork` remembers the panel the active playlist talks to — set when a
 playlist is made active, and again on every source lookup, because the first frame can
-draw from Hive before anything has been fetched â€” and offers the same path there.
+draw from Hive before anything has been fetched — and offers the same path there.
 `SmartImage` became stateful in order to ask twice: the provider's URL, then the
 panel's, then the placeholder letter. Nothing is rewritten in the stored data, so a
 provider that mends its logos is picked up as it stands; an image already on the
-panel, a local file, and an M3U playlist â€” which names its own hosts and has no panel
-to ask â€” are left alone. `test/artwork_test.dart` pins the rewriting: scheme, host and
+panel, a local file, and an M3U playlist — which names its own hosts and has no panel
+to ask — are left alone. `test/artwork_test.dart` pins the rewriting: scheme, host and
 port are replaced, the path and its query kept.
 
 **To check:** channel rows on the phone should draw logos instead of letters, and so
@@ -810,7 +810,7 @@ on a host that answers, should not be asked for twice.
 
 ---
 
-## 22. The catalogue and settings keep their desktop columns â€” `[x]`
+## 22. The catalogue and settings keep their desktop columns — `[x]`
 
 Live and Catch Up were given one pane at a time; Movies and Series were only given a
 stacked heading, which fixed the overflow banner and left the shape of the screen
@@ -820,7 +820,7 @@ of them a scroll away.
 
 **Done:** the browser now follows the screens it resembles. Where there is no room for
 a sidebar the categories become a drawer, opened from the title bar, and the grid takes
-the whole width â€” three columns instead of one. The drawer is the same one Live and
+the whole width — three columns instead of one. The drawer is the same one Live and
 Catch Up already had, so this was a rearrangement rather than a second design.
 
 Two things fell out of looking at it. `AppColors.sidebar` is 80% opaque, which reads as
@@ -839,7 +839,7 @@ still 210.
 
 ---
 
-## 23. A film opens the phone sideways â€” `[x]`
+## 23. A film opens the phone sideways — `[x]`
 
 The player hid the system bars and then played a 16:9 stream in a 20:9 portrait window:
 a band across the middle, black above and below, and a viewer holding the phone
@@ -855,7 +855,7 @@ put the app upright again on the detail screen behind it.
 
 ---
 
-## 24. A theme is a paint job, not a background swap â€” `[x]`
+## 24. A theme is a paint job, not a background swap — `[x]`
 
 Choosing Gold Honor recoloured the wallpaper and left everything drawn on top of it
 blue: headings, tile labels, the selected tab, the ring under the cursor, the progress
@@ -866,8 +866,8 @@ constant that only the default theme happened to agree with.
 theme is active, and every screen reads `context.palette` instead of `AppColors`. It
 carries the accent, an `accentBright` (38% toward white) for lettering on dark surfaces,
 and an `accentDeep` (45% toward black) for edges that should not glare. Surfaces are
-tinted from the accent too â€” panels 18% over `#152740`, the sidebar 16% over `#0A1420`
-â€” so the tiles, dialogs and drawers belong to the theme rather than sit on it. Filled
+tinted from the accent too — panels 18% over `#152740`, the sidebar 16% over `#0A1420`
+— so the tiles, dialogs and drawers belong to the theme rather than sit on it. Filled
 buttons read `inkOn`: white lettering below a luminance of 0.18, black above it, which
 is what lets the gold Watch button carry black text and the blue one keep white.
 
@@ -876,7 +876,7 @@ screen, which now draws the chosen theme's wallpaper rather than the default one
 
 ---
 
-## 25. Each theme carries its own mark â€” `[x]`
+## 25. Each theme carries its own mark — `[x]`
 
 The blue app icon on a gold home screen looks like a sticker left on the furniture. The
 icon is part of the skin, so each theme now names a logo of its own: `ThemeSpec.logo`
@@ -897,7 +897,7 @@ dark halo, on the home screen, the boot screen, and every title bar.
 
 ---
 
-## 26. The detail page and the playlist screen, opened on a phone â€” `[x]`
+## 26. The detail page and the playlist screen, opened on a phone — `[x]`
 
 Two screens had not been opened on the phone before, and both had a desktop column
 that a phone cannot hold.
@@ -921,7 +921,7 @@ should be exactly as they were.
 
 ---
 
-## 27. A release key of its own â€” `[x]`
+## 27. A release key of its own — `[x]`
 
 The release build was signed with the debug key, which is fine for the one phone
 attached to this machine and useless for anything else: a debug keystore lives in
@@ -949,12 +949,12 @@ carried the debug build must be uninstalled once before it will take this one.
 
 ---
 
-## 28. An iOS target, written where it cannot be built â€” `[~]`
+## 28. An iOS target, written where it cannot be built — `[~]`
 
 The Android port left the Dart side already mobile-shaped: `PlatformWindow.isMobile`
 includes iOS, every `window_manager` call is behind `isDesktop`, the compact layouts
 key off width alone. What was missing was everything Apple-specific, and none of it
-can be compiled here â€” Xcode runs only on macOS, so this section is a starting point
+can be compiled here — Xcode runs only on macOS, so this section is a starting point
 someone has to finish on a Mac rather than a build that has been seen working.
 
 **Done:** `app/ios/` generated from the same Flutter version the rest of the project
@@ -966,7 +966,7 @@ underneath the existing platforms), and `app/.metadata` taught about the new pla
   libmpv on iOS and video simply does not start.
 - `CFBundleDisplayName` is `REIPTV`, not the `Re Iptv` the template derived from the
   package name.
-- `NSAppTransportSecurity â†’ NSAllowsArbitraryLoads`, the counterpart of
+- `NSAppTransportSecurity → NSAllowsArbitraryLoads`, the counterpart of
   `android:usesCleartextTraffic`: providers still hand out `http://` playlist and logo
   URLs, which iOS blocks by default. Without it the first thing a new user sees is a
   playlist that will not load.
@@ -974,7 +974,7 @@ underneath the existing platforms), and `app/.metadata` taught about the new pla
   underscores, so it cannot be Android's `com.reiptv.re_iptv`.
 - `tools/make_app_icons.py` renders the whole `AppIcon.appiconset` from the branding
   mark at 1024 px and resamples down, so the icon is full bleed and the OS does the
-  rounding â€” a rounded plate inside Apple's own rounded mask would show canvas corners
+  rounding — a rounded plate inside Apple's own rounded mask would show canvas corners
   and round twice. `make_branding.py` grew the `full_bleed` flag that draws it.
 - The launch screen is the app's dark background instead of the template's white,
   which was the one guaranteed visual glitch on first run.
@@ -1003,7 +1003,7 @@ underneath the existing platforms), and `app/.metadata` taught about the new pla
 
 ---
 
-## 29. Windows can be installed, not just unzipped â€” `[x]`
+## 29. Windows can be installed, not just unzipped — `[x]`
 
 Handing the desktop build to anyone meant handing them a git URL and a toolchain they
 do not have, or zipping the 43 files of `build\windows\x64\runner\Release` and hoping
@@ -1012,8 +1012,8 @@ Flutter's, so the taskbar, the Start Menu and the installer would all have shown
 flame.
 
 **Done:** the Windows icon is now the app's own. `tools/make_app_icons.py` writes
-`app/windows/runner/resources/app_icon.ico` as nine separately drawn sizes â€” 16 through
-256 â€” because one image shrunk to 16 px turns the word mark into three gold smudges,
+`app/windows/runner/resources/app_icon.ico` as nine separately drawn sizes — 16 through
+256 — because one image shrunk to 16 px turns the word mark into three gold smudges,
 so below 48 px the icon is the play mark alone. `make_branding.make_logo` gained the
 `full_bleed` and `wordmark` switches that draw it, and the icon is square-cornered so
 Windows masks it rather than the plate rounding it twice.
@@ -1028,7 +1028,7 @@ had one, which is otherwise the "VCRUNTIME140.dll was not found" dead end.
 
 Verified end to end on this machine: silent install, shortcuts and registry entry
 present, the installed copy launches (window titled `REIPTV`), silent uninstall leaves
-no directory, no shortcuts and no entry behind â€” and leaves
+no directory, no shortcuts and no entry behind — and leaves
 `%APPDATA%\com.reiptv\re_iptv` alone, so a reinstall keeps the playlist.
 
 **To check:** a machine with no C++ runtime at all, which is the only path the bundled
@@ -1039,16 +1039,16 @@ differ from the one an unsigned `re_iptv.exe` gets.
 
 ---
 
-## 30. A release build that cannot be signed now stops, and the key has a second home â€” `[x]`
+## 30. A release build that cannot be signed now stops, and the key has a second home — `[x]`
 
-`key.properties` is gitignored, which is right â€” it holds the store and key passwords â€”
+`key.properties` is gitignored, which is right — it holds the store and key passwords —
 but it also means the file never travels. It existed in exactly one place, the throwaway
 worktree where the Android work happened, and not in the checkout at
 `Documents\dev\re_iptv`. A release build from there would not have complained: Gradle
 fell back to the debug key, produced an APK, and left the consequences for the phone to
 discover. Android identifies an app by its signing key, not its package name, so that APK
-installs on a fresh device and is refused as an update â€” `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
-â€” on every device that has the app. Fixing it means uninstalling first, which takes the
+installs on a fresh device and is refused as an update — `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
+— on every device that has the app. Fixing it means uninstalling first, which takes the
 playlist, the favourites, continue-watching and the cached guide with it, for every phone
 the APK reached. There is no Play App Signing to reset an upload key against, because the
 app has never been on Play.
@@ -1069,47 +1069,47 @@ debug builds are untouched, and `-PreiptvAllowDebugSigning=true` produces the ol
 behaviour on purpose. Verified both ways here: with the file moved aside the release
 build stopped in one second with the message and nothing compiled; with it in place an
 arm64 release APK built and `apksigner verify --print-certs` reports
-`96:FD:5A:4D:â€¦:F5:90`, the key the installed app carries.
+`96:FD:5A:4D:…:F5:90`, the key the installed app carries.
 
-**To check:** the second-machine story, end to end â€” a fresh clone with no
+**To check:** the second-machine story, end to end — a fresh clone with no
 `key.properties`, a debug build that works, a release build that refuses, and the four
 lines copied from the keystore folder making it work again; and the escape hatch, which
 is documented but was not exercised.
 
 ---
 
-## 31. The player's top bar offered no maximise button â€” `[~]`
+## 31. The player's top bar offered no maximise button — `[~]`
 
 Reported while watching a film: *there is no button to maximize, can you confirm?
 at least i cannot see one while im watching a movie.* Confirmed: the player covers
 the app's title bar and draws its own top bar, and that bar carried only minimise
 and close. Maximise/restore worked by double-clicking the top strip, but nothing on
-screen said so â€” and Â§16 had left it out on purpose, judging the double-click
+screen said so — and §16 had left it out on purpose, judging the double-click
 enough.
 
 **Fixed:** the player's top bar now carries maximise beside minimise, in the same
 flat style, and turns into Restore while the window is maximised. The state comes
-from the window itself â€” `window_manager`'s maximise/unmaximise events, plus a read
-when the player opens into an already-maximised window â€” so the icon cannot go stale
+from the window itself — `window_manager`'s maximise/unmaximise events, plus a read
+when the player opens into an already-maximised window — so the icon cannot go stale
 when the player is left. The buttons live in `PlayerWindowControls`, which lets a
 widget test cover the new behaviour without libmpv: it finds and presses Maximise,
 and expects Restore while maximised.
 
-**To check:** open a film in a restored window â€” the top bar should show `â–¡`, `-`,
-`âœ•`; `â–¡` fills the work area as a window rather than going fullscreen, becomes
+**To check:** open a film in a restored window — the top bar should show `□`, `-`,
+`✕`; `□` fills the work area as a window rather than going fullscreen, becomes
 Restore, and a second click restores. Leave the player and open it again while the
 window is maximised: the middle button should still read Restore.
 
 ---
 
-## 32. The search keyboard closed as it opened â€” `[x]`
+## 32. The search keyboard closed as it opened — `[x]`
 
 Reported on Android: *when i try to search something the keyboard goes up and down
 instantly.* Tapping the search box raised the keyboard, and the screen rebuilt as the
 keyboard took the bottom safe-area inset away: `AppBackground` wrapped its content in
 a `Padding` only while `MediaQuery.padding.bottom` was non-zero, so the moment the IME
-covered the navigation bar the wrapper disappeared and the screen â€” the focused field
-included â€” was built again. Focus went with it and Android took the keyboard back
+covered the navigation bar the wrapper disappeared and the screen — the focused field
+included — was built again. Focus went with it and Android took the keyboard back
 down. The same remount emptied the box, because the text lived in the `SearchField`
 state.
 
@@ -1119,11 +1119,11 @@ keeps its state and focus. `app_background_test` reproduces the inset change wit
 real `TextField` and asserts both that the keyboard stays up and that the typed text
 survives.
 
-**To check:** on the phone, open search and tap the box â€” the keyboard should stay up
+**To check:** on the phone, open search and tap the box — the keyboard should stay up
 and the query should survive. Check the same in the movies and series search, and on
 a device or rotation where the left and right insets are non-zero.
 
-## 33. A phone shell, and the home as a hero â€” `[x]`
+## 33. A phone shell, and the home as a hero — `[x]`
 
 The app still opened like a desktop window on a phone: a grid of tiles for
 screens, and every destination pushed on top of the last. The redesign agreed
@@ -1142,7 +1142,7 @@ player/movie/series/search screens are unchanged for now.
 reloading each other, More opens the five destinations, and the desktop build
 still opens the tile home with its title bar.
 
-## 34. The phone movie page is a stack â€” `[x]`
+## 34. The phone movie page is a stack — `[x]`
 
 The phone movie page kept the desktop row: a 120dp poster beside all the text,
 which left about 198dp for the plot and put Play in a small block under the
@@ -1156,11 +1156,11 @@ width. `movie_detail_mobile_test` pins the genre between the title and the plot,
 the 28/15sp sizes, and scrolling to the trailer with a long plot. Verified on
 the Nothing Phone (2).
 
-**To check:** open a film on the phone â€” the plot should read across the full
+**To check:** open a film on the phone — the plot should read across the full
 width and the trailer should be reachable by scrolling, including for a long
 plot.
 
-## 35. The player is Netflix-shaped â€” `[~]`
+## 35. The player is Netflix-shaped — `[~]`
 
 The old player bar carried every control across the bottom: subtitles, audio,
 stats, a volume slider and fullscreen. On a phone it was a row of small icons
@@ -1176,11 +1176,11 @@ row, playback stats and (desktop) fullscreen; pseudo tracks `auto` and `no` are
 no longer listed as languages. Speed is a real player rate (`PlayerSpeedSet`).
 Desktop keeps its window controls in the top bar. Verified on the phone.
 
-**To check:** a stream with several audio/subtitle tracks â€” selecting one
+**To check:** a stream with several audio/subtitle tracks — selecting one
 should take effect and close the sheet; changing speed should stick; the
 scrubber should still seek and the live badge should stay for a channel.
 
-## 36. The phone catalogue is shelves â€” `[~]`
+## 36. The phone catalogue is shelves — `[~]`
 
 Movies and Series still opened on a three-column poster grid. On a phone they
 now open on a **continue-watching shelf** followed by one horizontal row per
@@ -1191,12 +1191,12 @@ returns to the shelves. The desktop keeps its sidebar and grid.
 **Done:** `CatalogueShelves` groups the cached catalogue by category, caps the
 landing page at the first twelve non-empty categories, and carries resume bars
 into the continue shelf. Verified on the Nothing Phone (2): the Moves tab shows
-Continue watching, `FILMES: LANÃ‡AMENTOS` and `FILMES: NOVIDADES`.
+Continue watching, `FILMES: LANÇAMENTOS` and `FILMES: NOVIDADES`.
 
 **To check:** See all on a category, then the grid button back; search a title
 and clear it; open a film and confirm the resume shelf updates on return.
 
-## 37. The phone series page matches the movie page â€” `[x]`
+## 37. The phone series page matches the movie page — `[x]`
 
 The series detail still used the narrow 17sp header with the favourite button
 beside Play. On a phone it now matches the movie page: a 108dp poster with the
@@ -1208,11 +1208,11 @@ episode rows and desktop layout are unchanged.
 desktop keeps the 116dp poster, 17sp title and inline favourite. Verified on the
 Nothing Phone (2) with Vincenzo: header, plot, cast and episode rows.
 
-**To check:** a series with several seasons â€” the picker should switch the list;
+**To check:** a series with several seasons — the picker should switch the list;
 Play first episode should resume/start the first episode; the heart should
 toggle from the poster.
 
-## 38. Search starts empty and results are grouped â€” `[~]`
+## 38. Search starts empty and results are grouped — `[~]`
 
 The search screen opened on three empty tabs and split every result by kind
 before the viewer knew where it was. It now opens on a **Search** landing with
@@ -1230,7 +1230,7 @@ shows, and searching `god` grouped 18 movies.
 **To check:** tap a recent query and a Browse row; search a term that matches a
 channel and a series as well as films; clear the box to return to the landing.
 
-## 39. The phone live screen keeps the list under the preview â€” `[~]`
+## 39. The phone live screen keeps the list under the preview — `[~]`
 
 Selecting a channel on a phone used to replace the channel list with the
 preview/guide page. L2 keeps one pane: the selected channel's muted preview and
@@ -1250,7 +1250,7 @@ first row with the list filling the rest.
 **To check:** preview a channel whose stream is live (the test channel was off
 air), scroll the list under it, press the close X and system back, then Watch.
 
-## 40. The phone catch-up page is a timeline â€” `[~]`
+## 40. The phone catch-up page is a timeline — `[~]`
 
 The phone catch-up page was the desktop form: a date picker, a time picker and a
 duration slider, with no sense of what was on. It is now one channel at a time,
@@ -1266,10 +1266,10 @@ duration for a programme. The phone build was installed and the empty state
 confirmed, but **this playlist reports no catch-up channels**, so the timeline
 could not be exercised on the real device.
 
-**To check:** with a playlist that has archive channels â€” pick one, switch days,
+**To check:** with a playlist that has archive channels — pick one, switch days,
 tap a programme, then use a past day's manual time and Play.
 
-## 41. The phone settings are a grouped list â€” `[x]`
+## 41. The phone settings are a grouped list — `[x]`
 
 The phone settings page was a two-column tile grid, with values floating under
 the icons and no grouping. It is now a grouped list: **Account** (Change
@@ -1285,17 +1285,17 @@ hid behind the optional account feature.
 
 **Checked:** confirmed on the phone.
 
-## 42. The phone playlists are radio rows â€” `[x]`
+## 42. The phone playlists are radio rows — `[x]`
 
 The phone playlist page was a stack of large cards with a delete icon each and
 an Add button in the header. It is now a selectable list: each playlist is a
 radio row with its name and Xtream/M3U type, the active one filled and tinted,
-and a â‹® menu holding Remove. Add Playlist is a row under the list, and the
+and a ⋮ menu holding Remove. Add Playlist is a row under the list, and the
 device/account panel and cache controls follow below. Desktop keeps the cards
 and the header Add button.
 
 **Done:** `_PlaylistRadioRow` and `_AddPlaylistRow`; the header Add button is
-desktop-only. Verified on the Nothing Phone (2) with `main Â· Xtream Â· active`.
+desktop-only. Verified on the Nothing Phone (2) with `main · Xtream · active`.
 
 **Checked:** confirmed on the phone.
 
