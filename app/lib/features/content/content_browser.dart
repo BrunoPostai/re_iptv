@@ -19,6 +19,7 @@ import '../../widgets/search_field.dart';
 import '../../widgets/title_bar.dart';
 import '../movies/movie_detail_screen.dart';
 import '../series/series_detail_screen.dart';
+import 'catalogue_shelves.dart';
 
 /// Shared catalogue browser used by the Movies and Series screens:
 /// category sidebar, search, sort and a poster grid.
@@ -66,12 +67,53 @@ class _BrowserBodyState extends State<_BrowserBody> {
   /// sidebar.
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  bool _shelvesLoading = true;
+  List<Category> _categories = const [];
+  List<Movie> _allMovies = const [];
+  List<Series> _allSeries = const [];
+  List<WatchProgress> _allProgress = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadShelves();
+  }
+
+  /// Loads the all-categories view: category names, the full catalogue and the
+  /// resume positions. The repository caches these, so the grid already paid for
+  /// most of the work.
+  Future<void> _loadShelves() async {
+    final playlist = getIt<PlaylistRepository>().active;
+    if (playlist == null) {
+      if (mounted) setState(() => _shelvesLoading = false);
+      return;
+    }
+    final repo = getIt<ContentRepository>();
+    final categories = await repo.categories(playlist, widget.kind);
+    final movies =
+        widget.kind == ContentKind.movie ? await repo.movies(playlist) : const <Movie>[];
+    final series =
+        widget.kind == ContentKind.series ? await repo.series(playlist) : const <Series>[];
+    final progress = widget.kind == ContentKind.live
+        ? const <WatchProgress>[]
+        : await repo.continueWatching(playlist, widget.kind);
+    if (!mounted) return;
+    setState(() {
+      _categories = categories;
+      _allMovies = movies;
+      _allSeries = series;
+      _allProgress = progress;
+      _shelvesLoading = false;
+    });
+  }
+
   Future<void> _openMovie(BuildContext context, Movie movie) async {
     final bloc = context.read<ContentBloc>();
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)),
     );
     bloc.add(const ContentWatchStateReloaded());
+    await _loadShelves();
   }
 
   Future<void> _openSeries(BuildContext context, Series series) async {
@@ -80,6 +122,7 @@ class _BrowserBodyState extends State<_BrowserBody> {
       MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
     );
     bloc.add(const ContentWatchStateReloaded());
+    await _loadShelves();
   }
 
   @override
@@ -93,7 +136,12 @@ class _BrowserBodyState extends State<_BrowserBody> {
     // categories become a drawer, as they already do on Live and Catch Up, and
     // the grid takes the whole width.
     return BlocBuilder<ContentBloc, ContentState>(
-      builder: (context, state) => Scaffold(
+      builder: (context, state) {
+        final query = state.query.trim();
+        final showShelves = compact &&
+            state.selectedCategoryId == ContentState.allCategoryId &&
+            query.isEmpty;
+        return Scaffold(
         key: _scaffoldKey,
         drawer: compact ? _categoryDrawer(state, settings.isHidden) : null,
         body: AppBackground(
@@ -134,6 +182,23 @@ class _BrowserBodyState extends State<_BrowserBody> {
                       context.read<ContentBloc>().add(ContentQueryChanged(value)),
                 ),
                 controls: [
+                  if (compact && !showShelves)
+                    IconButton(
+                      tooltip: 'All categories',
+                      onPressed: () {
+                        context
+                            .read<ContentBloc>()
+                            .add(const ContentQueryChanged(''));
+                        context.read<ContentBloc>().add(
+                              const ContentCategorySelected(ContentState.allCategoryId),
+                            );
+                      },
+                      icon: const Icon(
+                        Icons.grid_view,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
+                    ),
                   BlocBuilder<ContentBloc, ContentState>(
                     builder: (context, state) => SortDropdown(
                       value: state.sortType,
@@ -152,7 +217,9 @@ class _BrowserBodyState extends State<_BrowserBody> {
               ),
               Expanded(
                 child: compact
-                    ? _buildContent(context, state)
+                    ? (showShelves
+                        ? _shelves(context)
+                        : _buildContent(context, state))
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -170,7 +237,8 @@ class _BrowserBodyState extends State<_BrowserBody> {
             ],
           ),
         ),
-      ),
+        );
+      },
     );
   }
 
@@ -195,6 +263,24 @@ class _BrowserBodyState extends State<_BrowserBody> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _shelves(BuildContext context) {
+    if (_shelvesLoading) {
+      return const LoadingBlock(message: 'Loading catalogue...');
+    }
+    return CatalogueShelves(
+      kind: widget.kind,
+      categories: _categories,
+      movies: _allMovies,
+      series: _allSeries,
+      progress: _allProgress,
+      onMovie: (movie) => _openMovie(context, movie),
+      onSeries: (series) => _openSeries(context, series),
+      onSeeAll: (category) => context
+          .read<ContentBloc>()
+          .add(ContentCategorySelected(category.id)),
     );
   }
 

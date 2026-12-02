@@ -1180,6 +1180,22 @@ Desktop keeps its window controls in the top bar. Verified on the phone.
 should take effect and close the sheet; changing speed should stick; the
 scrubber should still seek and the live badge should stay for a channel.
 
+## 36. The phone catalogue is shelves — `[~]`
+
+Movies and Series still opened on a three-column poster grid. On a phone they
+now open on a **continue-watching shelf** followed by one horizontal row per
+category, each with **See all**. Tapping a poster opens its detail; See all (or
+typing in search) switches to the filtered grid, and a grid button in the header
+returns to the shelves. The desktop keeps its sidebar and grid.
+
+**Done:** `CatalogueShelves` groups the cached catalogue by category, caps the
+landing page at the first twelve non-empty categories, and carries resume bars
+into the continue shelf. Verified on the Nothing Phone (2): the Moves tab shows
+Continue watching, `FILMES: LANÇAMENTOS` and `FILMES: NOVIDADES`.
+
+**To check:** See all on a category, then the grid button back; search a title
+and clear it; open a film and confirm the resume shelf updates on return.
+
 ---
 
 ## Backlog
