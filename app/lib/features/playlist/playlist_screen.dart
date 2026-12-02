@@ -46,11 +46,12 @@ class PlaylistScreen extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(child: ScreenHeading(title: settings.l10n.t('change_playlist'))),
-                          AccentButton(
-                            label: settings.l10n.t('add_playlist'),
-                            icon: Icons.add,
-                            onPressed: () => _addPlaylist(context),
-                          ),
+                          if (!compact)
+                            AccentButton(
+                              label: settings.l10n.t('add_playlist'),
+                              icon: Icons.add,
+                              onPressed: () => _addPlaylist(context),
+                            ),
                         ],
                       ),
                     ),
@@ -72,7 +73,7 @@ class PlaylistScreen extends StatelessWidget {
                                     )
                                   else
                                     for (final playlist in state.playlists)
-                                      _PlaylistCard(
+                                      _PlaylistRadioRow(
                                         playlist: playlist,
                                         active: playlist.id == state.active?.id,
                                         onSelect: () => context
@@ -80,6 +81,10 @@ class PlaylistScreen extends StatelessWidget {
                                             .add(PlaylistSelected(playlist.id)),
                                         onRemove: () => _removePlaylist(context, playlist),
                                       ),
+                                  _AddPlaylistRow(
+                                    label: settings.l10n.t('add_playlist'),
+                                    onTap: () => _addPlaylist(context),
+                                  ),
                                   const SizedBox(height: 16),
                                   _AccountPanel(state: state, compact: true),
                                 ],
@@ -144,6 +149,141 @@ class PlaylistScreen extends StatelessWidget {
     if (!confirmed) return;
     await getIt<ContentRepository>().clearPlaylistCache(playlist);
     bloc.add(PlaylistRemovedEvent(playlist.id));
+  }
+}
+
+/// A playlist as a radio row: the active one is filled, the rest select on tap.
+class _PlaylistRadioRow extends StatelessWidget {
+  const _PlaylistRadioRow({
+    required this.playlist,
+    required this.active,
+    required this.onSelect,
+    required this.onRemove,
+  });
+
+  final Playlist playlist;
+  final bool active;
+  final VoidCallback onSelect;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return InkWell(
+      onTap: onSelect,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: active
+              ? palette.accent.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.2),
+          border: Border.all(color: active ? palette.accent : AppColors.divider),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: active ? palette.accent : AppColors.textMuted,
+                  width: 1.2,
+                ),
+              ),
+              child: active
+                  ? Center(
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: palette.accent,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    playlist.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${playlist.type == PlaylistType.xc ? 'Xtream' : 'M3U'}${active ? ' · active' : ''}',
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Playlist actions',
+              icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textMuted),
+              iconSize: 18,
+              onSelected: (value) {
+                if (value == 'remove') onRemove();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'remove', child: Text('Remove playlist')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The add control as a row under the playlists.
+class _AddPlaylistRow extends StatelessWidget {
+  const _AddPlaylistRow({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.15),
+          border: Border.all(color: AppColors.divider),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add, size: 18, color: palette.accent),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                color: palette.accent,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

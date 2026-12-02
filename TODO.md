@@ -1285,6 +1285,20 @@ hid behind the optional account feature.
 
 **Checked:** confirmed on the phone.
 
+## 42. The phone playlists are radio rows — `[x]`
+
+The phone playlist page was a stack of large cards with a delete icon each and
+an Add button in the header. It is now a selectable list: each playlist is a
+radio row with its name and Xtream/M3U type, the active one filled and tinted,
+and a ⋮ menu holding Remove. Add Playlist is a row under the list, and the
+device/account panel and cache controls follow below. Desktop keeps the cards
+and the header Add button.
+
+**Done:** `_PlaylistRadioRow` and `_AddPlaylistRow`; the header Add button is
+desktop-only. Verified on the Nothing Phone (2) with `main · Xtream · active`.
+
+**Checked:** confirmed on the phone.
+
 ---
 
 ## Backlog
