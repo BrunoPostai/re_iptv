@@ -1212,6 +1212,24 @@ Nothing Phone (2) with Vincenzo: header, plot, cast and episode rows.
 Play first episode should resume/start the first episode; the heart should
 toggle from the poster.
 
+## 38. Search starts empty and results are grouped — `[~]`
+
+The search screen opened on three empty tabs and split every result by kind
+before the viewer knew where it was. It now opens on a **Search** landing with
+recent queries and Browse rows for Live channels, Movies and Series, each with
+its catalogue count. Typing shows one scroll with **LIVE / MOVIES / SERIES**
+sections and their counts; the tabs are gone. Recent queries persist under the
+existing `recent-search` settings key and are capped at eight.
+
+**Done:** `SearchLanding` and `SearchResults` are separate widgets with tests;
+`SearchField` now accepts an externally owned controller so a recent query can
+fill the box. The Browse rows push the Live/Movies/Series screens. Verified on
+the Nothing Phone (2): Browse shows 1,112 channels / 14,575 films / 6,261
+shows, and searching `god` grouped 18 movies.
+
+**To check:** tap a recent query and a Browse row; search a term that matches a
+channel and a series as well as films; clear the box to return to the landing.
+
 ---
 
 ## Backlog

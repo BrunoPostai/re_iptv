@@ -10,6 +10,7 @@ class SearchField extends StatefulWidget {
     this.width = 280,
     this.initialValue = '',
     this.onSubmitted,
+    this.controller,
   });
 
   final ValueChanged<String> onChanged;
@@ -21,16 +22,21 @@ class SearchField extends StatefulWidget {
   final String initialValue;
   final ValueChanged<String>? onSubmitted;
 
+  /// An externally owned controller, for a caller that needs to set the text
+  /// (the search screen's recent queries). When null the field owns one.
+  final TextEditingController? controller;
+
   @override
   State<SearchField> createState() => _SearchFieldState();
 }
 
 class _SearchFieldState extends State<SearchField> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initialValue);
+  late final TextEditingController _controller =
+      widget.controller ?? TextEditingController(text: widget.initialValue);
 
   @override
   void dispose() {
-    _controller.dispose();
+    if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
 
