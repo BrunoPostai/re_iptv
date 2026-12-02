@@ -1142,6 +1142,24 @@ player/movie/series/search screens are unchanged for now.
 reloading each other, More opens the five destinations, and the desktop build
 still opens the tile home with its title bar.
 
+## 34. The phone movie page is a stack — `[~]`
+
+The phone movie page kept the desktop row: a 120dp poster beside all the text,
+which left about 198dp for the plot and put Play in a small block under the
+poster. The agreed A2 shape puts the poster on top at 240dp, the title at 28sp,
+the genre directly under it, a full-width 50dp Play, and the plot at 15sp in one
+scroll.
+
+**Done:** `MovieDetailMobileBody` renders that stack; the desktop row is
+untouched. Chips, continue-watching, cast, director and trailer are all full
+width. `movie_detail_mobile_test` pins the genre between the title and the plot,
+the 28/15sp sizes, and scrolling to the trailer with a long plot. Verified on
+the Nothing Phone (2).
+
+**To check:** open a film on the phone — the plot should read across the full
+width and the trailer should be reachable by scrolling, including for a long
+plot.
+
 ---
 
 ## Backlog
