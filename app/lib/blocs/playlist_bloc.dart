@@ -94,6 +94,8 @@ class PlaylistRemovedEvent extends PlaylistEvent {
   List<Object?> get props => [id];
 }
 
+/// Brings the active playlist up to date: its account status always, its catalogue
+/// when the saved one is missing or old, or whenever [force] is set.
 class PlaylistsSynced extends PlaylistEvent {
   const PlaylistsSynced({this.force = false});
   final bool force;
@@ -179,6 +181,11 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
     // The playlist can be switched or removed while its refresh is under way, and
     // then how that ends is no longer this state's business.
     bool current() => state.active?.id == playlist.id;
+    if (!event.force && !await _content.needsSync(playlist)) {
+      if (current()) await _checkAccount(playlist, current, emit);
+      return;
+    }
+    if (!current()) return;
     emit(state.copyWith(syncing: true, clearError: true, syncStage: 'connecting', syncProgress: 0));
     try {
       _playlists.requireLogin(playlist);
@@ -187,6 +194,7 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
       emit(state.copyWith(auth: auth));
       await _content.sync(
         playlist,
+        auth: auth,
         onProgress: (stage, progress) => add(PlaylistSyncProgress(stage, progress)),
       );
       if (!current()) return;
@@ -194,6 +202,26 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
     } catch (error) {
       if (!current()) return;
       emit(state.copyWith(syncing: false, error: error.toString(), syncStage: 'failed'));
+    }
+  }
+
+  /// Asks only how the account is doing, for a catalogue that is recent enough.
+  Future<void> _checkAccount(
+    Playlist playlist,
+    bool Function() current,
+    Emitter<PlaylistState> emit,
+  ) async {
+    // A refresh still under way is that of a playlist switched away from.
+    emit(state.copyWith(syncing: false, clearError: true));
+    try {
+      _playlists.requireLogin(playlist);
+      final auth = await _playlists.sourceFor(playlist).authenticate();
+      if (!current()) return;
+      emit(state.copyWith(auth: auth, error: auth.rejection));
+    } on SourceRejectedException catch (error) {
+      if (current()) emit(state.copyWith(error: error.toString()));
+    } catch (_) {
+      // Nothing was going to be refreshed, so there is no failure to report.
     }
   }
 

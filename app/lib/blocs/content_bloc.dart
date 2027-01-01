@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -162,6 +164,11 @@ class ContentRefreshed extends ContentEvent {
   const ContentRefreshed();
 }
 
+/// The saved catalogue has been replaced, whoever asked for it.
+class ContentCatalogueUpdated extends ContentEvent {
+  const ContentCatalogueUpdated();
+}
+
 /// Refreshes only the watch-state lists — favourites and continue-watching —
 /// without re-reading and re-decoding the whole catalogue.
 ///
@@ -190,6 +197,18 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
     on<ContentRefreshed>(_onRefreshed);
     on<ContentWatchStateReloaded>(_onWatchStateReloaded);
     on<ContentProgressSaved>(_onProgressSaved);
+    on<ContentCatalogueUpdated>((event, emit) => _load(state.kind, emit, quiet: true));
+    _updates = _content.updates.listen((playlistId) {
+      if (playlistId == _active?.id) add(const ContentCatalogueUpdated());
+    });
+  }
+
+  late final StreamSubscription<String> _updates;
+
+  @override
+  Future<void> close() async {
+    await _updates.cancel();
+    return super.close();
   }
 
   final ContentRepository _content;
@@ -205,35 +224,59 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
   /// so that only the last of them filters the catalogue.
   int _queryGeneration = 0;
 
+  /// Bumped by every load, so that one overtaken by a later load does not put the
+  /// older catalogue back.
+  int _loadGeneration = 0;
+
   Playlist? get _active => _playlists.active;
 
   /// Drops a pending filter: the state it was queued for no longer applies.
   void _cancelPendingFilter() => _queryGeneration++;
 
-  Future<void> _load(ContentKind kind, Emitter<ContentState> emit) async {
+  /// [quiet] leaves the lists on screen until the new ones are ready.
+  Future<void> _load(ContentKind kind, Emitter<ContentState> emit, {bool quiet = false}) async {
+    final generation = ++_loadGeneration;
     final playlist = _active;
     if (playlist == null) {
       emit(state.copyWith(kind: kind, loading: false, rows: const [], channels: const [], movies: const [], series: const []));
       return;
     }
-    emit(state.copyWith(kind: kind, loading: true, clearError: true));
+    if (!quiet) emit(state.copyWith(kind: kind, loading: true, clearError: true));
     try {
-      _categories = await _content.categories(playlist, kind);
-      _allChannels = kind == ContentKind.live ? await _content.channels(playlist) : const [];
-      _allMovies = kind == ContentKind.movie ? await _content.movies(playlist) : const [];
-      _allSeries = kind == ContentKind.series ? await _content.series(playlist) : const [];
-      _favoriteIds = await _content.favorites(playlist, kind);
+      final categories = await _content.categories(playlist, kind);
+      final channels =
+          kind == ContentKind.live ? await _content.channels(playlist) : const <Channel>[];
+      final movies = kind == ContentKind.movie ? await _content.movies(playlist) : const <Movie>[];
+      final series =
+          kind == ContentKind.series ? await _content.series(playlist) : const <Series>[];
+      final favorites = await _content.favorites(playlist, kind);
       final watched = await _content.watched(playlist, kind);
       final progress = kind == ContentKind.live
           ? const <WatchProgress>[]
           : await _content.continueWatching(playlist, kind);
+      if (generation != _loadGeneration) return;
+      _categories = categories;
+      _allChannels = channels;
+      _allMovies = movies;
+      _allSeries = series;
+      _favoriteIds = favorites;
+      // The category being looked at may be gone from the new catalogue.
+      final selected = state.selectedCategoryId;
+      final kept = const {
+            ContentState.allCategoryId,
+            ContentState.favoritesCategoryId,
+            ContentState.continueCategoryId,
+          }.contains(selected) ||
+          categories.any((c) => c.id == selected);
       emit(state.copyWith(
+        selectedCategoryId: kept ? selected : ContentState.allCategoryId,
         progress: progress,
         favorites: _favoriteIds.toSet(),
         watched: watched.toSet(),
       ));
       _emitFiltered(emit, loading: false);
     } catch (error) {
+      if (generation != _loadGeneration) return;
       emit(state.copyWith(loading: false, error: error.toString()));
     }
   }
@@ -437,9 +480,8 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
     } catch (error) {
       // What was saved is still there, so the lists stay as they are.
       emit(state.copyWith(loading: false, error: error.toString()));
-      return;
     }
-    await _load(state.kind, emit);
+    // The new lists arrive as a [ContentCatalogueUpdated].
   }
 
   /// Picks up favourites/watched/continue-watching changes without touching the

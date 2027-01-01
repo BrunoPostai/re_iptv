@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -35,6 +37,10 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Movie> _movies = const [];
   List<Series> _series = const [];
   String? _activePlaylistId;
+  late final StreamSubscription<String> _updates;
+
+  /// Bumped by every load, so that only the last one started is shown.
+  int _loadGeneration = 0;
 
   Playlist? get _playlist => getIt<PlaylistRepository>().active;
 
@@ -43,6 +49,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadVersion();
     _load();
+    _updates = getIt<ContentRepository>().updates.listen((playlistId) {
+      if (playlistId == _playlist?.id) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _updates.cancel();
+    super.dispose();
   }
 
   Future<void> _loadVersion() async {
@@ -53,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final playlist = _playlist;
     _activePlaylistId = playlist?.id;
     if (playlist == null) {
@@ -74,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
       content.movies(playlist),
       content.series(playlist),
     ]);
-    if (!mounted) return;
+    if (!mounted || generation != _loadGeneration) return;
 
     final progress = <WatchProgress>[
       ...results[0] as List<WatchProgress>,

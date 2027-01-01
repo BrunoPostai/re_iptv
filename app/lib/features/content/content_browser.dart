@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -72,17 +74,31 @@ class _BrowserBodyState extends State<_BrowserBody> {
   List<Movie> _allMovies = const [];
   List<Series> _allSeries = const [];
   List<WatchProgress> _allProgress = const [];
+  late final StreamSubscription<String> _updates;
+
+  /// Bumped by every load, so that only the last one started is shown.
+  int _shelvesGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _loadShelves();
+    _updates = getIt<ContentRepository>().updates.listen((playlistId) {
+      if (playlistId == getIt<PlaylistRepository>().active?.id) _loadShelves();
+    });
+  }
+
+  @override
+  void dispose() {
+    _updates.cancel();
+    super.dispose();
   }
 
   /// Loads the all-categories view: category names, the full catalogue and the
   /// resume positions. The repository caches these, so the grid already paid for
   /// most of the work.
   Future<void> _loadShelves() async {
+    final generation = ++_shelvesGeneration;
     final playlist = getIt<PlaylistRepository>().active;
     if (playlist == null) {
       if (mounted) setState(() => _shelvesLoading = false);
@@ -97,7 +113,7 @@ class _BrowserBodyState extends State<_BrowserBody> {
     final progress = widget.kind == ContentKind.live
         ? const <WatchProgress>[]
         : await repo.continueWatching(playlist, widget.kind);
-    if (!mounted) return;
+    if (!mounted || generation != _shelvesGeneration) return;
     setState(() {
       _categories = categories;
       _allMovies = movies;
