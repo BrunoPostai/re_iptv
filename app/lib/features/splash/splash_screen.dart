@@ -47,7 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
       final info = await PackageInfo.fromPlatform();
       if (mounted) setState(() => _version = info.version);
     } catch (_) {
-      if (mounted) setState(() => _version = '1.0.5');
+      if (mounted) setState(() => _version = '1.0.6');
     }
   }
 
