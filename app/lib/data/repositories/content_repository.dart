@@ -97,6 +97,9 @@ class ContentRepository {
   }
 
   /// Pulls the full catalogue from the source and stores it.
+  ///
+  /// Throws [SourceRejectedException], leaving the store alone, when the provider
+  /// answers but turns the account away.
   Future<void> sync(
     Playlist playlist, {
     void Function(String stage, double progress)? onProgress,
@@ -107,7 +110,10 @@ class ContentRepository {
     final source = _playlists.sourceFor(playlist);
     final box = await _box(playlist);
     onProgress?.call('authenticating', 0.05);
-    await source.authenticate();
+    // Nothing has been written yet, and nothing may be: a refused account has an
+    // empty catalogue, which would replace the saved one.
+    final rejection = (await source.authenticate()).rejection;
+    if (rejection != null) throw SourceRejectedException(rejection);
 
     onProgress?.call('live', 0.15);
     final liveCategories = await source.categories(ContentKind.live);
@@ -408,6 +414,25 @@ class ContentRepository {
       await box.delete(key);
     }
   }
+
+  /// Drops what can be downloaded again — catalogue, series details, guide — and
+  /// keeps what the viewer made: favourites, watched marks and resume positions.
+  Future<void> clearCatalogue(Playlist playlist) async {
+    _catalogues.remove(playlist.id);
+    final box = await _box(playlist);
+    await box.deleteAll(box.keys.where((key) => !_viewerKeys.contains(key)).toList());
+  }
+
+  static const _viewerKeys = {
+    ContentKeys.favoriteChannels,
+    ContentKeys.favoriteMovies,
+    ContentKeys.favoriteSeries,
+    ContentKeys.watchedChannels,
+    ContentKeys.watchedMovies,
+    ContentKeys.watchedSeries,
+    ContentKeys.continueMovies,
+    ContentKeys.continueSeries,
+  };
 
   /// Removes configuration, cached content and watch state for one playlist.
   Future<void> clearPlaylistCache(Playlist playlist) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/playlist_bloc.dart';
@@ -15,6 +16,7 @@ import '../../data/sources/playlist_source.dart';
 import '../../data/storage/app_storage.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_tile.dart';
+import '../../widgets/pin_dialog.dart';
 import '../../widgets/title_bar.dart';
 import '../playlist/playlist_screen.dart';
 
@@ -583,6 +585,7 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _showParental(BuildContext context) async {
     final palette = context.palette;
     final settings = context.read<SettingsBloc>();
+    if (!await requestPin(context, expected: settings.state.pin) || !context.mounted) return;
     final controller = TextEditingController(text: settings.state.pin);
     final result = await showDialog<String>(
       context: context,
@@ -603,6 +606,7 @@ class SettingsScreen extends StatelessWidget {
                 controller: controller,
                 obscureText: true,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 maxLength: 6,
                 decoration: const InputDecoration(hintText: 'PIN', counterText: ''),
               ),
@@ -615,7 +619,10 @@ class SettingsScreen extends StatelessWidget {
             child: const Text('Disable', style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            // Left open on a PIN that is too short; the line above says why.
+            onPressed: () {
+              if (controller.text.length >= 4) Navigator.of(dialogContext).pop(controller.text);
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: palette.accent,
               foregroundColor: inkOn(palette.accent),
@@ -633,6 +640,8 @@ class SettingsScreen extends StatelessWidget {
     final palette = context.palette;
     final playlist = getIt<PlaylistRepository>().active;
     if (playlist == null) return;
+    final pin = context.read<SettingsBloc>().state.pin;
+    if (!await requestPin(context, expected: pin) || !context.mounted) return;
     final categories = await getIt<ContentRepository>().categories(playlist, kind);
     if (!context.mounted) return;
 
@@ -689,10 +698,11 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await confirmDialog(
       context,
       title: 'Clear cache',
-      message: 'Delete cached channels, movies and series? They will be downloaded again.',
+      message: 'Delete cached channels, movies and series? They will be downloaded again. '
+          'Favourites, watch history and resume positions are kept.',
     );
     if (!confirmed || !context.mounted) return;
-    await getIt<ContentRepository>().clearPlaylistCache(playlist);
+    await getIt<ContentRepository>().clearCatalogue(playlist);
     if (context.mounted) {
       context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true));
       ScaffoldMessenger.of(context).showSnackBar(

@@ -10,6 +10,7 @@ import 'data/repositories/content_repository.dart';
 import 'data/repositories/playlist_repository.dart';
 import 'data/storage/app_storage.dart';
 import 'features/splash/splash_screen.dart';
+import 'widgets/refresh_failure_notice.dart';
 
 /// Root widget: owns the global blocs and rebuilds the theme when settings
 /// change.
@@ -45,6 +46,7 @@ class ReIptvApp extends StatelessWidget {
             title: config.branding.appName,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.build(settings.theme),
+            builder: (_, child) => RefreshFailureNotice(child: child!),
             home: const SplashScreen(),
           );
         },

@@ -15,6 +15,7 @@ import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
 import '../../widgets/common.dart';
+import '../../widgets/pin_dialog.dart';
 import '../../widgets/smart_image.dart';
 import '../../widgets/title_bar.dart';
 import '../player/player_screen.dart';
@@ -92,6 +93,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final source = getIt<PlaylistRepository>().sourceFor(playlist);
     final url = source.movieUrl(_movie);
     if (url.isEmpty) return;
+    // The film as it was listed: the provider's details may leave the category out.
+    if (!await unlockCategory(context, widget.movie.categoryId) || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(

@@ -199,11 +199,7 @@ class _LiveBodyState extends State<_LiveBody> {
   }
 
   Future<void> _play(Channel channel) async {
-    final settings = context.read<SettingsBloc>().state;
-    if (settings.isHidden(channel.categoryId)) {
-      final ok = await requestPin(context, expected: settings.pin, title: 'Parental control');
-      if (!ok || !mounted) return;
-    }
+    if (!await unlockCategory(context, channel.categoryId) || !mounted) return;
     // A deliberate play: abandon whatever is still pending for the previously
     // selected channel.
     _selectDebounce?.cancel();
@@ -280,7 +276,11 @@ class _LiveBodyState extends State<_LiveBody> {
       icon: const Icon(Icons.refresh, color: AppColors.textMuted, size: 20),
     );
 
-    return BlocBuilder<ContentBloc, ContentState>(
+    return BlocConsumer<ContentBloc, ContentState>(
+      // With nothing saved the screen itself shows the error instead.
+      listenWhen: (previous, current) =>
+          previous.error != current.error && current.error != null && current.rows.isNotEmpty,
+      listener: (context, _) => showRefreshFailed(context),
       builder: (context, state) => PopScope(
         // Back leaves the details page before it leaves the screen; the list is
         // the default thing to return to.

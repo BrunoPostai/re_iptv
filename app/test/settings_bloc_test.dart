@@ -5,6 +5,7 @@ import 'package:hive/hive.dart';
 import 'package:re_iptv/blocs/settings_bloc.dart';
 import 'package:re_iptv/core/config/app_config.dart';
 import 'package:re_iptv/core/constants.dart';
+import 'package:re_iptv/data/sources/playlist_source.dart';
 import 'package:re_iptv/data/storage/app_storage.dart';
 
 /// One remembered volume, whatever it was set on.
@@ -76,4 +77,20 @@ void main() {
 
     expect(bloc.state.volume, 12);
   });
+
+  for (final kind in ContentKind.values) {
+    test('a hidden ${kind.key} category is still hidden after a restart', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      bloc.add(CategoryVisibilityToggled(kind, '5'));
+      await settle();
+      expect(bloc.state.isHidden('5'), isTrue);
+
+      final restarted = SettingsBloc(storage, AppConfig.fromJson(const {}));
+      addTearDown(restarted.close);
+      final ready = restarted.stream.firstWhere((state) => state.ready);
+      restarted.add(const SettingsStarted());
+
+      expect((await ready).isHidden('5'), isTrue);
+    });
+  }
 }

@@ -469,6 +469,16 @@ class _AccountPanel extends StatelessWidget {
               ),
               InfoRow(label: 'Status', value: auth?.status.isEmpty ?? true ? '—' : auth!.status),
               InfoRow(label: 'Connections', value: '${auth?.maxConnections ?? '—'}'),
+              if (state.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Last refresh failed: ${state.error}',
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.red, fontSize: 11.5),
+                  ),
+                ),
               if (auth?.isTrial == true)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
@@ -504,10 +514,11 @@ class _AccountPanel extends StatelessWidget {
                         context,
                         title: 'Clear cache',
                         message: 'Delete the cached channels, movies and series for '
-                            '"${playlist.name}"? They will be downloaded again on the next refresh.',
+                            '"${playlist.name}"? They will be downloaded again on the next refresh. '
+                            'Favourites, watch history and resume positions are kept.',
                       );
                       if (!ok || !context.mounted) return;
-                      await getIt<ContentRepository>().clearPlaylistCache(playlist);
+                      await getIt<ContentRepository>().clearCatalogue(playlist);
                       if (context.mounted) {
                         context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true));
                       }
