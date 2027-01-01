@@ -44,10 +44,11 @@ class PlaylistState extends Equatable {
     bool? ready,
     bool clearError = false,
     bool clearAuth = false,
+    bool clearActive = false,
   }) =>
       PlaylistState(
         playlists: playlists ?? this.playlists,
-        active: active ?? this.active,
+        active: clearActive ? null : (active ?? this.active),
         loading: loading ?? this.loading,
         syncing: syncing ?? this.syncing,
         syncStage: syncStage ?? this.syncStage,
@@ -155,22 +156,42 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
 
   Future<void> _onRemoved(PlaylistRemovedEvent event, Emitter<PlaylistState> emit) async {
     await _playlists.remove(event.id);
-    emit(state.copyWith(playlists: _playlists.playlists, active: _playlists.active));
+    final active = _playlists.active;
+    if (active?.id == state.active?.id) {
+      emit(state.copyWith(playlists: _playlists.playlists));
+      return;
+    }
+    // The account, the error and any refresh under way were the removed one's.
+    emit(state.copyWith(
+      playlists: _playlists.playlists,
+      active: active,
+      clearActive: active == null,
+      clearAuth: true,
+      clearError: true,
+      syncing: false,
+    ));
+    if (active != null) add(const PlaylistsSynced());
   }
 
   Future<void> _onSynced(PlaylistsSynced event, Emitter<PlaylistState> emit) async {
     final playlist = state.active;
     if (playlist == null) return;
+    // The playlist can be switched or removed while its refresh is under way, and
+    // then how that ends is no longer this state's business.
+    bool current() => state.active?.id == playlist.id;
     emit(state.copyWith(syncing: true, clearError: true, syncStage: 'connecting', syncProgress: 0));
     try {
       final auth = await _playlists.sourceFor(playlist).authenticate();
+      if (!current()) return;
       emit(state.copyWith(auth: auth));
       await _content.sync(
         playlist,
         onProgress: (stage, progress) => add(PlaylistSyncProgress(stage, progress)),
       );
+      if (!current()) return;
       emit(state.copyWith(syncing: false, syncStage: 'ready', syncProgress: 1));
     } catch (error) {
+      if (!current()) return;
       emit(state.copyWith(syncing: false, error: error.toString(), syncStage: 'failed'));
     }
   }

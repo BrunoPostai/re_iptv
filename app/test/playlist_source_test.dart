@@ -147,6 +147,95 @@ void main() {
     });
   });
 
+  group('M3uSource sorting', () {
+    Future<M3uSource> parse(List<(String info, String url)> entries) async {
+      final body = StringBuffer('#EXTM3U\n');
+      for (final (info, url) in entries) {
+        body.writeln('#EXTINF:$info\n$url');
+      }
+      final source = M3uSource(
+        const Playlist(id: 'm3', name: 'List', url: 'http://example.com/l.m3u', type: PlaylistType.m3u),
+        dio: Dio()..httpClientAdapter = _FakeAdapter('$body'),
+      );
+      await source.authenticate();
+      return source;
+    }
+
+    test('a stream without a file extension is a live channel', () async {
+      final source = await parse([
+        ('-1 group-title="News",News', 'http://example.com:8080/user/pass/101'),
+        ('-1 group-title="News",World', 'http://example.com/play?id=7.5'),
+      ]);
+
+      expect((await source.channels()).map((c) => c.name), ['News', 'World']);
+      expect(await source.movies(), isEmpty);
+    });
+
+    test('a film without a file extension is still a film when something says so', () async {
+      final source = await parse([
+        ('-1 group-title="Drama",By path', 'http://example.com/movie/user/pass/7'),
+        ('5400 group-title="Drama",By length', 'http://example.com/user/pass/8'),
+        ('-1 group-title="Movies",By group', 'http://example.com/user/pass/9'),
+        ('-1 group-title="Drama",By extension', 'http://example.com/10.mkv?token=a.b'),
+      ]);
+
+      expect(await source.channels(), isEmpty);
+      expect(
+        (await source.movies()).map((m) => m.name),
+        ['By path', 'By length', 'By group', 'By extension'],
+      );
+      expect((await source.movies()).map((m) => m.containerExtension), ['mp4', 'mp4', 'mp4', 'mkv']);
+    });
+
+    test('the episodes of a show are one series, by season and number', () async {
+      final source = await parse([
+        ('-1 group-title="S",Show S01E02', 'http://example.com/2.mkv'),
+        ('-1 tvg-id="x" group-title="S",Show - S02E01', 'http://example.com/3.mkv'),
+        ('-1 tvg-id="y" group-title="S",SHOW S01 E01', 'http://example.com/1.mkv'),
+      ]);
+
+      final series = (await source.series()).single;
+      expect(series.name, 'Show');
+
+      final info = await source.seriesInfo(series.seriesId);
+      expect(info.seasons, [1, 2]);
+      expect(info.episodes[1]!.map((e) => e.episodeNum), [1, 2]);
+      expect(info.episodes[2]!.map((e) => e.episodeNum), [1]);
+      expect(source.episodeUrl(info.episodes[1]!.first), 'http://example.com/1.mkv');
+    });
+
+    test('a season and episode written out in words are read too', () async {
+      final source = await parse([
+        ('-1 group-title="S",Show Season 2 Episode 3', 'http://example.com/1.mkv'),
+        ('-1 group-title="S",Show Season 2 Episode 4', 'http://example.com/2.mkv'),
+      ]);
+
+      final series = (await source.series()).single;
+      expect(series.name, 'Show');
+      final info = await source.seriesInfo(series.seriesId);
+      expect(info.episodes[2]!.map((e) => e.episodeNum), [3, 4]);
+    });
+
+    test('different shows stay apart when the playlist gives them no id', () async {
+      final source = await parse([
+        ('-1 tvg-id="" group-title="S",Foo S01E01', 'http://example.com/1.mkv'),
+        ('-1 tvg-id="" group-title="S",Bar S01E01', 'http://example.com/2.mkv'),
+      ]);
+
+      expect((await source.series()).map((s) => s.name), ['Foo', 'Bar']);
+    });
+
+    test('episodes of different seasons do not share a resume position', () async {
+      final source = await parse([
+        ('-1 group-title="S",Show S01E01', 'http://example.com/1.mkv'),
+        ('-1 group-title="S",Show S02E01', 'http://example.com/2.mkv'),
+      ]);
+
+      final info = await source.seriesInfo((await source.series()).single.seriesId);
+      expect(info.episodes[1]!.single.streamId, isNot(info.episodes[2]!.single.streamId));
+    });
+  });
+
   group('ContentKind', () {
     test('exposes a stable key used by storage and API actions', () {
       expect(ContentKind.live.key, 'live');

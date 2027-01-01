@@ -18,6 +18,7 @@ import 'package:re_iptv/data/sources/playlist_source.dart';
 import 'package:re_iptv/data/storage/app_storage.dart';
 import 'package:re_iptv/features/content/content_browser.dart';
 import 'package:re_iptv/features/movies/movie_detail_screen.dart';
+import 'package:re_iptv/features/player/player_screen.dart';
 import 'package:re_iptv/features/replay/replay_screen.dart';
 import 'package:re_iptv/features/search/search_screen.dart';
 import 'package:re_iptv/features/series/series_detail_screen.dart';
@@ -249,5 +250,65 @@ void main() {
 
       expect(find.textContaining('could not be refreshed'), findsOneWidget);
     });
+  });
+
+  group('leaving the player', () {
+    /// Plays what [play] points at, stores a position the way the player does, and
+    /// comes back. libmpv is not there in a test, so the player itself only shows
+    /// an error; what is under test is the page waiting underneath it.
+    Future<void> playAndReturn(WidgetTester tester, Finder play, WatchProgress progress) async {
+      settings.add(const PinChanged(''));
+      await settle(tester);
+      await tester.tap(play.first);
+      await settle(tester);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect('${tester.takeException()}', contains('MediaKit'));
+
+      await getIt<ContentRepository>().saveProgress(playlist, progress);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await settle(tester);
+      expect(find.byType(PlayerScreen), findsNothing);
+    }
+
+    WatchProgress half(String id, String kind) => WatchProgress(
+          id: id,
+          kind: kind,
+          title: id,
+          position: const Duration(minutes: 30),
+          duration: const Duration(minutes: 60),
+          updatedAt: DateTime(2026),
+          parentId: 3,
+        );
+
+    testWidgets('shows where the film was left', (tester) async {
+      await open(tester, const MovieDetailScreen(movie: movie));
+      expect(find.text('Continue watching'), findsNothing);
+
+      await playAndReturn(tester, find.textContaining('Play'), half('7', 'movie'));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Continue watching'), findsOneWidget);
+    });
+
+    testWidgets('shows where the episode was left', (tester) async {
+      await open(tester, const SeriesDetailScreen(series: series));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      await playAndReturn(tester, find.textContaining('Pilot'), half('3:9', 'episode'));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    });
+  });
+
+  testWidgets('a series whose details cannot be fetched does not load for ever', (tester) async {
+    await open(
+      tester,
+      const SeriesDetailScreen(series: Series(seriesId: 4, name: 'Unreachable')),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Unreachable'), findsOneWidget);
+    expect(find.textContaining('No episodes found'), findsOneWidget);
   });
 }

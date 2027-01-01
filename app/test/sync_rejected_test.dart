@@ -146,4 +146,14 @@ void main() {
     expect((await failed).error, contains('Expired'));
     expect(bloc.state.channels, hasLength(1));
   });
+
+  test('a refresh lets go of series details fetched before it', () async {
+    // They name the episodes there were then, and nothing else ever replaced them.
+    final box = await storage.openContentBox(playlist.id);
+    await box.put('series-info-3', '{}');
+
+    await content.sync(playlist);
+
+    expect(box.containsKey('series-info-3'), isFalse);
+  });
 }

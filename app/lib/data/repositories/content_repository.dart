@@ -132,6 +132,9 @@ class ContentRepository {
     await _storage.saveCategories(box, ContentKindKey.series, seriesCategories);
     final seriesList = await source.series();
     await _storage.saveSeries(box, seriesList);
+    // Each was kept since the series was first opened: refetched on the next visit,
+    // or episodes added since would never show.
+    await _storage.deleteKeys(box, _storage.keysStartingWith(box, 'series-info-'));
 
     await _storage.writeSetting(
       StoreKeys.contentUpdateDate,

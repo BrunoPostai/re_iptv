@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../blocs/content_bloc.dart';
 import '../../blocs/settings_bloc.dart';
 import '../../core/config/app_config.dart';
 import '../../core/di/injector.dart';
@@ -113,7 +112,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
     );
     if (mounted && context.mounted) {
-      context.read<ContentBloc>().add(const ContentWatchStateReloaded());
       // Only the watch state: the film's metadata has not changed, and asking
       // for it again would leave the bar and the resume position behind a
       // provider call that can be slow right after a stream has closed.

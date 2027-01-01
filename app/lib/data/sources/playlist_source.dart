@@ -364,7 +364,9 @@ class M3uSource implements PlaylistSource {
   List<Channel> _channels = const [];
   List<Movie> _movies = const [];
   final Map<int, Series> _series = {};
-  final Map<int, List<Episode>> _episodes = {};
+
+  /// Episodes by series, then by season.
+  final Map<int, Map<int, List<Episode>>> _episodes = {};
   final Set<String> _liveGroups = {};
   final Set<String> _vodGroups = {};
   final Set<String> _seriesGroups = {};
@@ -390,7 +392,7 @@ class M3uSource implements PlaylistSource {
     final channels = <Channel>[];
     final movies = <Movie>[];
     final series = <int, Series>{};
-    final episodes = <int, List<Episode>>{};
+    final episodes = <int, Map<int, List<Episode>>>{};
     var pending = <String, String>{};
     var pendingName = '';
     var index = 0;
@@ -414,28 +416,34 @@ class M3uSource implements PlaylistSource {
       final name = pendingName.isEmpty ? 'Channel $index' : pendingName;
       final ext = _extension(trimmed);
 
-      if (_looksLikeEpisode(trimmed, name)) {
-        final seriesId = _stableId(pending['tvg-id'] ?? name);
+      final episode = _isVodExtension(ext) || ext.isEmpty ? _episodeIn(name) : null;
+      if (episode != null) {
+        // By title rather than `tvg-id`, which playlists leave empty or give to
+        // each episode; the group keeps two shows of the same name apart.
+        final seriesId = _stableId('$group\n${episode.show.toLowerCase()}');
+        final season = episodes.putIfAbsent(seriesId, () => {}).putIfAbsent(episode.season, () => []);
         final s = series.putIfAbsent(
           seriesId,
           () => Series(
             seriesId: seriesId,
-            name: _seriesTitle(name),
+            name: episode.show,
             cover: logo,
             categoryId: group,
           ),
         );
-        episodes.putIfAbsent(seriesId, () => []).add(
-              Episode(
-                id: trimmed,
-                episodeNum: (episodes[seriesId]?.length ?? 0) + 1,
-                season: 1,
-                title: name,
-                containerExtension: ext,
-                image: s.cover,
-              ),
-            );
-      } else if (_isVodGroup(group) || _isVodExtension(ext)) {
+        season.add(Episode(
+          // A number, because that is what a resume position is filed under; the
+          // address it stands for is found again in [_urls].
+          id: '${_stableId(trimmed)}',
+          episodeNum: episode.number ?? season.length + 1,
+          season: episode.season,
+          title: name,
+          containerExtension: ext.isEmpty ? 'mp4' : ext,
+          image: s.cover,
+        ));
+      } else if (_isVodGroup(group) ||
+          _isVodExtension(ext) ||
+          (ext.isEmpty && (pendingDuration != null || _isVodPath(trimmed)))) {
         _vodGroups.add(group);
         movies.add(Movie(
           num: index,
@@ -443,7 +451,7 @@ class M3uSource implements PlaylistSource {
           name: name,
           icon: logo,
           categoryId: group,
-          containerExtension: ext,
+          containerExtension: ext.isEmpty ? 'mp4' : ext,
           duration: pendingDuration?.inMinutes.toString() ?? '',
         ));
       } else {
@@ -505,12 +513,18 @@ class M3uSource implements PlaylistSource {
     return seconds > 0 ? Duration(seconds: seconds) : null;
   }
 
+  /// The file extension in [url], or empty when it has none — as live streams often
+  /// do not. Only the last part of the path is looked at: every address has a dot in
+  /// its host.
   static String _extension(String url) {
-    final clean = url.split('?').first;
-    final dot = clean.lastIndexOf('.');
-    if (dot <= 0 || clean.length - dot > 5) return 'mp4';
-    return clean.substring(dot + 1).toLowerCase();
+    final name = url.split(RegExp('[?#]')).first.split('/').last;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || name.length - dot > 5) return '';
+    return name.substring(dot + 1).toLowerCase();
   }
+
+  /// Xtream panels put the kind of stream in its address.
+  static bool _isVodPath(String url) => url.contains('/movie/') || url.contains('/series/');
 
   static bool _isVodExtension(String ext) =>
       const {'mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg'}.contains(ext);
@@ -520,17 +534,23 @@ class M3uSource implements PlaylistSource {
     return g.contains('vod') || g.contains('movie') || g.contains('film') || g.contains('cinema');
   }
 
-  static bool _looksLikeEpisode(String url, String name) {
-    final ext = _extension(url);
-    if (!_isVodExtension(ext)) return false;
-    return RegExp(r'(s\d{1,2}\s?e\d{1,3})', caseSensitive: false).hasMatch(name) ||
-        RegExp(r'(season\s?\d+)', caseSensitive: false).hasMatch(name);
+  /// The show, season and episode a name such as `Show S01E02` or
+  /// `Show - Season 1 Episode 2` stands for, or null when it is not an episode.
+  static ({String show, int season, int? number})? _episodeIn(String name) {
+    final match = _episodeCode.firstMatch(name) ?? _episodeWords.firstMatch(name);
+    if (match == null) return null;
+    final show = match.group(1)!.replaceFirst(RegExp(r'[\s\-–|:._]+$'), '').trim();
+    return (
+      show: show.isEmpty ? name : show,
+      season: int.parse(match.group(2)!),
+      number: int.tryParse(match.group(3) ?? ''),
+    );
   }
 
-  static String _seriesTitle(String name) {
-    final match = RegExp(r'^(.*?)\s*[sS]\d{1,2}\s?[eE]\d{1,3}').firstMatch(name);
-    return (match?.group(1) ?? name).trim();
-  }
+  static final _episodeCode =
+      RegExp(r'^(.*?)s(\d{1,2})\s?e(\d{1,3})', caseSensitive: false);
+  static final _episodeWords =
+      RegExp(r'^(.*?)season\s?(\d+)(?:.*?episode\s?(\d+))?', caseSensitive: false);
 
   static int _stableId(String value) => value.hashCode & 0x7fffffff;
 
@@ -564,7 +584,15 @@ class M3uSource implements PlaylistSource {
   Future<SeriesInfo> seriesInfo(int seriesId) async {
     final s = _series[seriesId] ??
         Series(seriesId: seriesId, name: 'Series', categoryId: '');
-    return SeriesInfo(series: s, seasons: const [1], episodes: {1: _episodes[seriesId] ?? const []});
+    final bySeason = _episodes[seriesId] ?? const <int, List<Episode>>{};
+    return SeriesInfo(
+      series: s,
+      seasons: bySeason.keys.toList()..sort(),
+      episodes: {
+        for (final MapEntry(key: season, value: list) in bySeason.entries)
+          season: [...list]..sort((a, b) => a.episodeNum.compareTo(b.episodeNum)),
+      },
+    );
   }
 
   @override
