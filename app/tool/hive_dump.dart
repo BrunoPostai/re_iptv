@@ -13,8 +13,9 @@
 // Example (this app's own data folder):
 //   dart run tool/hive_dump.dart "%APPDATA%\com.reiptv\re_iptv\localData" hive-re-iptv-box --keys
 //
-// WARNING: a real settings box contains plaintext playlist credentials. Treat any
-// output as sensitive and never commit it.
+// Playlist logins and the PIN come out sealed, as they are stored. A box written by
+// version 1.0.4 or earlier has them in plain text, so treat any output as sensitive
+// and never commit it.
 
 import 'dart:convert';
 import 'dart:io';
