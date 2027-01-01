@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.0.6
+
+Updating from 1.0.4 brings everything listed under 1.0.5 as well, so read its "Before
+you update" section first.
+
+### Fixed
+
+- The Windows home screen shows a dash, instead of garbled characters, when the
+  playlist has no expiry date.
+
 ## 1.0.5
 
 ### Before you update

@@ -31,7 +31,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _version = '1.0.5';
+  String _version = '1.0.6';
   bool _loading = true;
   List<WatchProgress> _progress = const [];
   List<Movie> _movies = const [];
