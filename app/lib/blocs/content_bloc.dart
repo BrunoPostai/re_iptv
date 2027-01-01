@@ -242,7 +242,35 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
     final query = state.query.trim().toLowerCase();
     final selected = state.selectedCategoryId;
 
-    List<T> filter<T>(List<T> source, String Function(T) id, String Function(T) name) {
+    // The ids to pick up where the viewer left off, latest first. Several started
+    // episodes are one series, and a channel is never half-watched: what stands in
+    // for it there is the list of channels last viewed.
+    final continued = switch (state.kind) {
+      ContentKind.live => state.watched,
+      ContentKind.movie => {for (final p in state.progress) p.id},
+      ContentKind.series => {for (final p in state.progress) '${p.parentId}'},
+    };
+
+    List<T> continuedIn<T>(List<T> source, String Function(T) id) {
+      final started = {
+        for (final e in source)
+          if (continued.contains(id(e))) id(e): e,
+      };
+      return [for (final key in continued) ?started[key]];
+    }
+
+    List<T> favoritesIn<T>(List<T> source, String Function(T) id) =>
+        // `state.favorites` is a Set, so membership stays O(1) per item.
+        source.where((e) => state.favorites.contains(id(e))).toList();
+
+    // [id] is the item's own, which is what favourites and watch state are kept
+    // under; [category] is where the provider files it.
+    List<T> filter<T>(
+      List<T> source,
+      String Function(T) id,
+      String Function(T) category,
+      String Function(T) name,
+    ) {
       if (query.isNotEmpty) {
         return source.where((e) => name(e).toLowerCase().contains(query)).toList();
       }
@@ -250,12 +278,11 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
         case ContentState.allCategoryId:
           return source.toList();
         case ContentState.favoritesCategoryId:
-          // `state.favorites` is a Set, so membership stays O(1) per item.
-          return source.where((e) => state.favorites.contains(id(e))).toList();
+          return favoritesIn(source, id);
         case ContentState.continueCategoryId:
-          return source.where((e) => state.progress.any((p) => p.id == id(e))).toList();
+          return continuedIn(source, id);
         default:
-          return source.where((e) => id(e) == selected).toList();
+          return source.where((e) => category(e) == selected).toList();
       }
     }
 
@@ -276,9 +303,14 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
       }
     }
 
-    final channels = filter<Channel>(_allChannels, (c) => c.categoryId, (c) => c.name);
-    final movies = filter<Movie>(_allMovies, (m) => m.categoryId, (m) => m.name);
-    final series = filter<Series>(_allSeries, (s) => s.categoryId, (s) => s.name);
+    String channelId(Channel c) => '${c.streamId}';
+    String movieId(Movie m) => '${m.streamId}';
+    String seriesId(Series s) => '${s.seriesId}';
+
+    final channels =
+        filter<Channel>(_allChannels, channelId, (c) => c.categoryId, (c) => c.name);
+    final movies = filter<Movie>(_allMovies, movieId, (m) => m.categoryId, (m) => m.name);
+    final series = filter<Series>(_allSeries, seriesId, (s) => s.categoryId, (s) => s.name);
     sortBy(movies, (m) => m.name, (m) => m.added, (m) => m.rating5Based);
     sortBy(series, (s) => s.name, (s) => s.lastModified, (s) => s.rating5Based);
 
@@ -294,10 +326,27 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
       perCategory[categoryId] = (perCategory[categoryId] ?? 0) + 1;
     }
 
+    // Counted from the catalogue rather than from what was saved, so that a row
+    // never promises an item the provider has since dropped.
+    final (favoriteCount, continuedCount) = switch (state.kind) {
+      ContentKind.live => (
+          favoritesIn(_allChannels, channelId).length,
+          continuedIn(_allChannels, channelId).length,
+        ),
+      ContentKind.movie => (
+          favoritesIn(_allMovies, movieId).length,
+          continuedIn(_allMovies, movieId).length,
+        ),
+      ContentKind.series => (
+          favoritesIn(_allSeries, seriesId).length,
+          continuedIn(_allSeries, seriesId).length,
+        ),
+    };
+
     int countFor(String categoryId) => switch (categoryId) {
           ContentState.allCategoryId => perCategory.values.fold(0, (sum, count) => sum + count),
-          ContentState.favoritesCategoryId => _favoriteIds.length,
-          ContentState.continueCategoryId => state.progress.length,
+          ContentState.favoritesCategoryId => favoriteCount,
+          ContentState.continueCategoryId => continuedCount,
           _ => perCategory[categoryId] ?? 0,
         };
 
