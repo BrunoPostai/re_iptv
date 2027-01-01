@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../blocs/content_bloc.dart';
 import '../../blocs/settings_bloc.dart';
 import '../../core/config/app_config.dart';
 import '../../core/di/injector.dart';
@@ -58,7 +57,15 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     // metadata is still on its way, rather than after it: the episodes list
     // waits for the metadata either way, but the positions must not.
     final watchState = _refreshWatchState();
-    final info = await getIt<ContentRepository>().seriesInfo(playlist, widget.series.seriesId);
+    final SeriesInfo info;
+    try {
+      info = await getIt<ContentRepository>().seriesInfo(playlist, widget.series.seriesId);
+    } catch (_) {
+      // What the catalogue said about the series is still worth showing.
+      await watchState;
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     final queue = _buildQueue(info, playlist);
     await watchState;
     if (!mounted) return;
@@ -181,7 +188,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       ),
     );
     if (mounted && context.mounted) {
-      context.read<ContentBloc>().add(const ContentWatchStateReloaded());
       // Only the watch state: the episode list has not changed, and asking for
       // it again would leave the resume positions behind a provider call that
       // can be slow right after a stream has closed.
