@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/playlist_bloc.dart';
@@ -583,56 +582,9 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _showParental(BuildContext context) async {
-    final palette = context.palette;
     final settings = context.read<SettingsBloc>();
     if (!await requestPin(context, expected: settings.state.pin) || !context.mounted) return;
-    final controller = TextEditingController(text: settings.state.pin);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Parental control', style: TextStyle(fontSize: 16)),
-        content: SizedBox(
-          width: fitWidth(context, 380, inset: 128),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Set a 4 to 6 digit PIN. Categories marked as hidden will require it.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                maxLength: 6,
-                decoration: const InputDecoration(hintText: 'PIN', counterText: ''),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(''),
-            child: const Text('Disable', style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            // Left open on a PIN that is too short; the line above says why.
-            onPressed: () {
-              if (controller.text.length >= 4) Navigator.of(dialogContext).pop(controller.text);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: inkOn(palette.accent),
-              elevation: 0,
-            ),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+    final result = await choosePin(context, current: settings.state.pin);
     if (result != null) settings.add(PinChanged(result));
   }
 

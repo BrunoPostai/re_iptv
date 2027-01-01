@@ -589,17 +589,8 @@ class _AddPlaylistDialogState extends State<AddPlaylistDialog> {
     super.dispose();
   }
 
-  String _normaliseUrl(String value) {
-    var url = value.trim();
-    if (url.isEmpty) return '';
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'http://$url';
-    }
-    return url.replaceAll(RegExp(r'/+$'), '');
-  }
-
   void _submit() {
-    final url = _normaliseUrl(_url.text);
+    final url = normalisePlaylistUrl(_url.text);
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Please enter a name.');
       return;
