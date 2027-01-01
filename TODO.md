@@ -1322,6 +1322,18 @@ A forgotten PIN has no reset: clearing the app's data is the way out.
 
 ---
 
+## 44. Favorites and Continue Watching opened empty — `[x]`
+
+Both rows showed a count and then an empty list, on Live, Movies and Series alike:
+favourites and watch state are kept under the item's own id, and the list compared
+them with its category id.
+
+They are now matched by the item. Continue Watching puts the latest first and lists a
+series once however many of its episodes were started, and Recently Viewed on the live
+screen lists the channels last watched. The counts are of what the row will show.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the
