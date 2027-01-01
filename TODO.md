@@ -1373,6 +1373,28 @@ start.
 
 ---
 
+## 47. Backup and restore — `[~]`
+
+Settings → Backup & Restore saves every playlist, its favourites, watched marks and
+resume positions to a file, and adds such a file to what is on another device. The
+playlist page offers it too while there are no playlists. The parental PIN and the
+settings are not in the file. While a PIN is set, both ask for it.
+
+The file holds the logins, and the key that protects them on a device never leaves it,
+so the file is encrypted with a password chosen when it is made (Argon2id and
+AES-256-GCM, `lib/data/storage/backup_codec.dart`). There is no way to open a backup
+without that password.
+
+Restoring removes nothing. A playlist that is already there, by its id or by its
+account, keeps its name and login; favourites are added together, and the later of two
+resume positions is kept. So a favourite removed since the backup comes back.
+
+**To check:** make a backup on Windows, copy it to the phone and restore it there, then
+the other way round. Only the system's save and open dialogs are untested: the rest has
+automated tests.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the

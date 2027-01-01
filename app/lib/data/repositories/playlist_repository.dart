@@ -67,11 +67,20 @@ class PlaylistRepository {
     }
   }
 
+  /// Whether the login of [playlist] is known here, and not only its name.
+  bool hasLogin(Playlist playlist) => !_storage.isUnreadable(playlist.id);
+
+  /// Replaces the whole list, as restoring a backup does.
+  Future<void> replaceAll(List<Playlist> list) async {
+    await _storage.savePlaylists(list);
+    _sources.clear();
+  }
+
   /// Throws [SourceRejectedException] when the stored login of [playlist] cannot be
   /// opened on this device. Asking the provider with an empty one would only get an
   /// answer that blames the account.
   void requireLogin(Playlist playlist) {
-    if (!_storage.isUnreadable(playlist.id)) return;
+    if (hasLogin(playlist)) return;
     throw SourceRejectedException(
       'The saved login for "${playlist.name}" cannot be read on this device. '
       'Remove the playlist and add it again.',

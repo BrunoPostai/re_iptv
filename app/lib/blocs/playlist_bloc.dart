@@ -94,6 +94,11 @@ class PlaylistRemovedEvent extends PlaylistEvent {
   List<Object?> get props => [id];
 }
 
+/// A backup has been restored, so the stored playlists are not the ones in the state.
+class PlaylistsRestored extends PlaylistEvent {
+  const PlaylistsRestored();
+}
+
 /// Brings the active playlist up to date: its account status always, its catalogue
 /// when the saved one is missing or old, or whenever [force] is set.
 class PlaylistsSynced extends PlaylistEvent {
@@ -117,6 +122,7 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
     on<PlaylistSelected>(_onSelected);
     on<PlaylistAddedEvent>(_onAdded);
     on<PlaylistRemovedEvent>(_onRemoved);
+    on<PlaylistsRestored>(_onRestored);
     on<PlaylistsSynced>(_onSynced);
     on<PlaylistSyncProgress>(_onProgress);
   }
@@ -173,6 +179,18 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
       syncing: false,
     ));
     if (active != null) add(const PlaylistsSynced());
+  }
+
+  Future<void> _onRestored(PlaylistsRestored event, Emitter<PlaylistState> emit) async {
+    final active = _playlists.active;
+    final changed = active != state.active;
+    emit(state.copyWith(
+      playlists: _playlists.playlists,
+      active: active,
+      clearAuth: changed,
+      clearError: changed,
+    ));
+    if (changed && active != null) add(const PlaylistsSynced());
   }
 
   Future<void> _onSynced(PlaylistsSynced event, Emitter<PlaylistState> emit) async {

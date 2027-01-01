@@ -19,6 +19,7 @@ import '../../widgets/nav_tile.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/title_bar.dart';
 import '../playlist/playlist_screen.dart';
+import 'backup_dialog.dart';
 
 /// Application settings, presented as a grid of tiles like the original.
 class SettingsScreen extends StatelessWidget {
@@ -109,6 +110,7 @@ class SettingsScreen extends StatelessWidget {
               () => _showHideCategories(context, ContentKind.series)),
         ]),
         section('MAINTENANCE', [
+          row(Icons.save_alt, l10n.t('backup_restore'), () => showBackupDialog(context)),
           row(Icons.cleaning_services_outlined, l10n.t('clear_cache'), () => _clearCache(context)),
           row(Icons.info_outline, l10n.t('about'), () => _showAbout(context)),
         ]),
@@ -241,6 +243,14 @@ class SettingsScreen extends StatelessWidget {
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const PlaylistScreen()),
                           ),
+                        ),
+                        _settingsTile(
+                          context,
+                          width: tileWidth,
+                          height: 128,
+                          label: l10n.t('backup_restore'),
+                          icon: Icons.save_alt,
+                          onTap: () => showBackupDialog(context),
                         ),
                         _settingsTile(
                           context,

@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import '../config/app_config.dart';
+import '../../data/repositories/backup_repository.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/storage/app_storage.dart';
@@ -19,5 +20,8 @@ Future<void> configureDependencies(AppConfig config) async {
   final playlists = PlaylistRepository(storage, config);
   getIt.registerSingleton<PlaylistRepository>(playlists);
 
-  getIt.registerSingleton<ContentRepository>(ContentRepository(storage, playlists));
+  final content = ContentRepository(storage, playlists);
+  getIt.registerSingleton<ContentRepository>(content);
+
+  getIt.registerSingleton<BackupRepository>(BackupRepository(playlists, content));
 }
