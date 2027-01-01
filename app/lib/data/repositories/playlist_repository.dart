@@ -73,6 +73,12 @@ class PlaylistRepository {
     // asks next. Set on every lookup rather than on creation, because switching
     // between playlists reuses the sources already built.
     Artwork.usePanel(playlist.type == PlaylistType.xc ? playlist.host : null);
+    final format = _storage.readSetting(StoreKeys.streamFormat, _config.player.streamFormat);
+    // A source builds its stream addresses in the format it was made with, so one
+    // made before the setting changed would go on using the old one.
+    if (_sources[playlist.id] case XtreamSource(format: final old) when old != format) {
+      _sources.remove(playlist.id);
+    }
     return _sources.putIfAbsent(
       playlist.id,
       () => switch (playlist.type) {
@@ -80,7 +86,7 @@ class PlaylistRepository {
             playlist,
             dio: _dio,
             userAgent: _config.player.userAgent,
-            format: _storage.readSetting(StoreKeys.streamFormat, _config.player.streamFormat),
+            format: format,
           ),
         _ => M3uSource(playlist, dio: _dio, userAgent: _config.player.userAgent),
       },
