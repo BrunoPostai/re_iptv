@@ -67,6 +67,17 @@ class PlaylistRepository {
     }
   }
 
+  /// Throws [SourceRejectedException] when the stored login of [playlist] cannot be
+  /// opened on this device. Asking the provider with an empty one would only get an
+  /// answer that blames the account.
+  void requireLogin(Playlist playlist) {
+    if (!_storage.isUnreadable(playlist.id)) return;
+    throw SourceRejectedException(
+      'The saved login for "${playlist.name}" cannot be read on this device. '
+      'Remove the playlist and add it again.',
+    );
+  }
+
   PlaylistSource sourceFor(Playlist playlist) {
     // Artwork is about to be read out of this playlist's data, and the URLs in
     // it may name a host that no longer answers; the panel is where an image

@@ -1,13 +1,17 @@
 import 'dart:convert';
+import 'dart:developer' show log;
 import 'dart:io';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants.dart';
+import '../../core/platform/keystore_protector.dart';
 import '../models/models.dart';
+import 'secret_codec.dart';
+import 'secret_protector.dart';
 
 /// Local persistence.
 ///
@@ -19,7 +23,11 @@ import '../models/models.dart';
 /// Both live in `<support>/localData`, the same directory shape the original
 /// used.
 class AppStorage {
-  AppStorage();
+  /// Secrets are sealed by [protector], or by the system's own when none is given.
+  AppStorage({SecretProtector? protector})
+      : _codec = SecretCodec(protector ?? platformSecretProtector());
+
+  final SecretCodec _codec;
 
   late final Box<dynamic> settings;
   final Map<String, Box<dynamic>> _contentBoxes = {};
@@ -30,6 +38,7 @@ class AppStorage {
     Hive.init(dir.path);
     settings = await Hive.openBox<dynamic>(HiveBoxes.settings);
     await _ensureDeviceIdentity();
+    await _openSecrets();
   }
 
   Box<dynamic> contentBox(String playlistId) {
@@ -56,7 +65,10 @@ class AppStorage {
     for (final box in _contentBoxes.values) {
       if (box.isOpen) await box.clear();
     }
-    await settings.clear();
+    _playlists = const [];
+    _unreadable.clear();
+    _pin = '';
+    await _writeSecrets(settings.clear);
   }
 
   Future<void> _ensureDeviceIdentity() async {
@@ -79,27 +91,147 @@ class AppStorage {
   String get deviceKey => (settings.get(StoreKeys.deviceKey) ?? '').toString();
   String get macAddress => (settings.get(StoreKeys.macAddress) ?? '').toString();
 
-  // ---------------------------------------------------------------- playlists
+  // ------------------------------------------------- playlists and the PIN
+  //
+  // Both are stored sealed, and opening a seal is asynchronous while most of the
+  // app reads them from synchronous code. They are opened once, by [init], and
+  // served from memory after that.
+
+  List<Playlist>? _playlists;
+  String? _pin;
+
+  /// Stored form of the playlists this device could not open, by playlist id.
+  final Map<String, Map<String, dynamic>> _unreadable = {};
+
+  /// The last write of a secret. Sealing takes a moment, and a save that started
+  /// earlier must not land on top of a later one.
+  Future<void> _secretWrites = Future.value();
+
+  Future<void> _writeSecrets(Future<void> Function() write) {
+    final done = _secretWrites.then((_) => write());
+    _secretWrites = done.then((_) {}, onError: (_) {});
+    return done;
+  }
 
   List<Playlist> loadPlaylists() {
-    final raw = settings.get(StoreKeys.playlists);
-    if (raw is! String || raw.isEmpty) return const [];
+    final opened = _playlists;
+    if (opened != null) return opened;
     try {
-      final decoded = json.decode(raw) as List;
-      return decoded
-          .whereType<Map>()
-          .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
+      return _playlists = _storedPlaylists().map(Playlist.fromJson).toList();
     } catch (_) {
       return const [];
     }
   }
 
-  Future<void> savePlaylists(List<Playlist> playlists) async {
-    await settings.put(
-      StoreKeys.playlists,
-      json.encode(playlists.map((e) => e.toJson()).toList()),
-    );
+  Future<void> savePlaylists(List<Playlist> playlists) {
+    _playlists = List.unmodifiable(playlists);
+    // Kept only while the playlist is still there and still has no address: with
+    // one, its login has been entered again.
+    _unreadable.removeWhere((id, _) => !playlists.any((p) => p.id == id && p.url.isEmpty));
+    return _writeSecrets(() => _putPlaylists(playlists));
+  }
+
+  /// Whether the login of this playlist is stored but cannot be opened here: the
+  /// key stays behind when a backup is restored onto another phone, and goes with
+  /// the Windows account.
+  bool isUnreadable(String playlistId) => _unreadable.containsKey(playlistId);
+
+  /// The parental PIN, or empty when there is none.
+  ///
+  /// Also empty when the stored one cannot be opened. There is no way to reset a
+  /// PIN, so asking for one nobody can check would lock the owner out for good;
+  /// and the key that is missing is the playlists' too, so there is nothing left
+  /// that could be played without the provider's login.
+  String get pin => _pin ??= _storedPin();
+
+  Future<void> savePin(String pin) {
+    _pin = pin;
+    return _writeSecrets(() => _putPin(pin));
+  }
+
+  List<Map<String, dynamic>> _storedPlaylists() {
+    final raw = settings.get(StoreKeys.playlists);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw) as List;
+      return decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  String _storedPin() {
+    final stored = readSetting(StoreKeys.lockCode, '');
+    return SecretCodec.isSealed(stored) ? '' : stored;
+  }
+
+  /// A playlist that could not be opened goes back exactly as it was found, in
+  /// case the key returns.
+  Future<void> _putPlaylists(List<Playlist> playlists) async {
+    final stored = [
+      for (final p in playlists) _unreadable[p.id] ?? await _codec.playlistToStored(p),
+    ];
+    await settings.put(StoreKeys.playlists, json.encode(stored));
+  }
+
+  Future<void> _putPin(String pin) async {
+    final sealed = pin.isEmpty ? null : await _codec.seal(pin);
+    await settings.put(StoreKeys.lockCode, sealed ?? pin);
+  }
+
+  /// Opens what is stored, and seals whatever is still in plain text: everything,
+  /// on the first start after an update from a version that stored it that way.
+  ///
+  /// Nothing that goes wrong here may keep the app from starting, and nothing is
+  /// written over a value that was not understood.
+  Future<void> _openSecrets() async {
+    final storedPin = readSetting(StoreKeys.lockCode, '');
+    _pin = SecretCodec.isSealed(storedPin) ? await _codec.open(storedPin) ?? '' : storedPin;
+
+    final stored = _storedPlaylists();
+    final playlists = <Playlist>[];
+    try {
+      for (final entry in stored) {
+        final (:playlist, :readable) = await _codec.playlistFromStored(entry);
+        playlists.add(playlist);
+        if (!readable) _unreadable[playlist.id] = entry;
+      }
+    } catch (error) {
+      log('The stored playlists could not be read (${error.runtimeType})');
+      _playlists = const [];
+      _unreadable.clear();
+      return;
+    }
+    _playlists = playlists;
+
+    if (!_codec.canSeal) return;
+    try {
+      await _sealPlainText(stored, storedPin);
+    } catch (error) {
+      log('The stored secrets could not be sealed (${error.runtimeType})');
+    }
+  }
+
+  Future<void> _sealPlainText(List<Map<String, dynamic>> stored, String storedPin) async {
+    final plainPlaylists = !stored.every(SecretCodec.isPlaylistSealed);
+    final plainPin = storedPin.isNotEmpty && !SecretCodec.isSealed(storedPin);
+    if (plainPlaylists || plainPin) {
+      await settings.put(StoreKeys.secretsSealed, false);
+      if (plainPlaylists) await _putPlaylists(_playlists!);
+      if (plainPin) await _putPin(storedPin);
+    }
+    if (readSetting(StoreKeys.secretsSealed, false)) return;
+
+    final pinNow = readSetting(StoreKeys.lockCode, '');
+    final allSealed = _storedPlaylists().every(SecretCodec.isPlaylistSealed) &&
+        (pinNow.isEmpty || SecretCodec.isSealed(pinNow));
+    if (!allSealed) return;
+    // Hive appends, so the plain text just replaced is still in the file until the
+    // file is rewritten. Recorded afterwards, so that a start cut short here is
+    // finished by the next one.
+    await settings.flush();
+    await settings.compact();
+    await settings.put(StoreKeys.secretsSealed, true);
   }
 
   String? get recentPlaylistId => settings.get(StoreKeys.recentPlaylistId) as String?;

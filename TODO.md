@@ -1355,6 +1355,24 @@ for ever.
 
 ---
 
+## 46. Passwords and the PIN are encrypted — `[~]`
+
+Playlist logins, their addresses and the parental PIN were in plain text in the settings
+file. Windows and Android now encrypt them with a key the system keeps. What an older
+version saved is converted on the first start, and only replaced once the encrypted copy
+has been read back. The stored form is in
+[04-storage-schema.md](docs/analysis/04-storage-schema.md#security-observation-important).
+
+The key does not move to another device. After restoring a backup onto a new phone the
+playlists are listed by name, and a refresh asks for them to be added again; the PIN is
+off until a new one is set. iOS still stores plain text.
+
+**To check:** update an installed copy on Windows and on the phone without uninstalling.
+The playlists should play and the PIN should still be asked for, also after a second
+start.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the

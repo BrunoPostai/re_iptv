@@ -29,6 +29,10 @@ class StoreKeys {
   static const subtitleEnabled = 'subtitle-enabled';
   static const lockCode = 'lock-code';
   static const playlists = 'playlists';
+
+  /// Whether the file is known to hold no plain-text password or PIN, not even in
+  /// the part of it that has been overwritten.
+  static const secretsSealed = 'secrets-sealed';
   static const recentPlaylistId = 'recent-playlist-id';
   static const apiUrl = 'api-url';
   static const apiUrls = 'api-urls';

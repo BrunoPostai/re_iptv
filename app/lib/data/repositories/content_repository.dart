@@ -104,6 +104,7 @@ class ContentRepository {
     Playlist playlist, {
     void Function(String stage, double progress)? onProgress,
   }) async {
+    _playlists.requireLogin(playlist);
     // Dropped before anything is written, not after: a sync that fails halfway
     // has still changed the store, and the cache must not outlive that.
     _catalogues.remove(playlist.id);

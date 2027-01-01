@@ -181,6 +181,7 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
     bool current() => state.active?.id == playlist.id;
     emit(state.copyWith(syncing: true, clearError: true, syncStage: 'connecting', syncProgress: 0));
     try {
+      _playlists.requireLogin(playlist);
       final auth = await _playlists.sourceFor(playlist).authenticate();
       if (!current()) return;
       emit(state.copyWith(auth: auth));

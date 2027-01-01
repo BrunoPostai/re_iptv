@@ -11,8 +11,8 @@
 // contain the settings box (`hive-re-iptv-box`) and the content box for the
 // active playlist, i.e. the app must have synced that playlist at least once.
 //
-// WARNING: like `hive_dump.dart`, this reads a real settings box, which holds
-// playlist credentials in plain text. Treat its output as sensitive.
+// The playlist's login is sealed by Windows, so this has to run as the Windows
+// user the app runs as.
 
 // ignore_for_file: avoid_print
 
@@ -23,6 +23,8 @@ import 'package:hive/hive.dart';
 import 'package:re_iptv/core/constants.dart';
 import 'package:re_iptv/data/models/models.dart';
 import 'package:re_iptv/data/sources/playlist_source.dart';
+import 'package:re_iptv/data/storage/secret_codec.dart';
+import 'package:re_iptv/data/storage/secret_protector.dart';
 
 String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -91,10 +93,11 @@ Future<void> main(List<String> args) async {
     stderr.writeln('No playlists stored in ${dir.path}.');
     exit(1);
   }
-  final playlists = (json.decode(raw) as List)
-      .whereType<Map>()
-      .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e)))
-      .toList();
+  const codec = SecretCodec(DpapiProtector());
+  final playlists = [
+    for (final e in (json.decode(raw) as List).whereType<Map>())
+      (await codec.playlistFromStored(Map<String, dynamic>.from(e))).playlist,
+  ];
   final activeId = settings.get(StoreKeys.recentPlaylistId)?.toString();
   final playlist = playlists.firstWhere(
     (p) => p.id == activeId,

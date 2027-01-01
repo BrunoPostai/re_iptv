@@ -55,7 +55,7 @@ Observed keys, exactly as stored:
 | `theme` | String | active theme id (empty = default) |
 | `language-code` | String | active UI language, e.g. `en` |
 | `languages` | String | the whole localisation table, cached |
-| `lock-code` | String | parental PIN (empty = disabled) |
+| `lock-code` | String | parental PIN (empty = disabled); sealed, see below |
 | `saved-content-update-date` | String | last successful import |
 
 Notes:
@@ -179,13 +179,28 @@ The original stores **playlist credentials in plaintext** in the global box, nex
 to the parental `lock-code`. Anyone who can read the user profile can read the
 username/password of every configured playlist.
 
-The recreation mirrors this for schema compatibility. If you deploy it beyond your
-own machine, treat it as a known weakness:
+The recreation did the same up to version 1.0.4. Since then both are sealed by the
+operating system before they are stored (`SecretCodec` in
+`lib/data/storage/secret_codec.dart`):
 
-* the Hive file is protected only by user-profile ACLs;
-* the `lock-code` is a UI gate, not encryption;
-* use a per-install secret (DPAPI / Keychain / libsecret) for the `password`
-  field before shipping a build to anyone else.
+* Windows uses DPAPI, with the key of the signed-in Windows account; Android uses an
+  AES-GCM key in the system Keystore. iOS has nothing wired up yet and still stores
+  plain text.
+* `lock-code` holds `sealed:v1:<base64>`.
+* A playlist keeps its id, name, type and flags readable. `origin_url`, `url`,
+  `username`, `password` and `epg_url` move into one `sealed` field, because M3U and
+  guide addresses usually carry the password.
+* An older box is sealed on the first start, and the file is then rewritten: Hive
+  appends, so the plain text would otherwise stay in it. `secrets-sealed` records that
+  this has been done.
+* A value is only replaced once its seal has been opened again and compared. If the
+  system refuses, the plain text stays and the next start tries again.
+* Version 1.0.4 and earlier cannot read a sealed box. Going back to one shows the
+  playlists without a login, and adding or removing a playlist there drops the sealed
+  logins for good.
+
+The seal protects the file, not a running session: another program running as the same
+Windows user can ask Windows to open it. The `lock-code` remains a UI gate.
 
 Tracked files in this repository never contain credentials: the analysis notes
 name keys and types only, and `.gitignore` excludes local dumps

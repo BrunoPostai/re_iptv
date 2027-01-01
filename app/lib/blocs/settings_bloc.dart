@@ -200,7 +200,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       streamFormat: _storage.readSetting(StoreKeys.streamFormat, _config.player.streamFormat),
       subtitleSize: _storage.readSetting(StoreKeys.subtitleSize, _config.player.subtitleSize),
       volume: _storage.readSetting<double>(StoreKeys.volume, _config.player.defaultVolume),
-      pin: _storage.readSetting(StoreKeys.lockCode, ''),
+      pin: _storage.pin,
       sortType: _storage.readSetting(StoreKeys.sortChannelType, 'default'),
       hiddenCategories: _storedHiddenCategories(),
       ready: true,
@@ -237,7 +237,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> _onPinChanged(PinChanged event, Emitter<SettingsState> emit) async {
     emit(state.copyWith(pin: event.pin));
-    await _storage.writeSetting(StoreKeys.lockCode, event.pin);
+    await _storage.savePin(event.pin);
   }
 
   /// The hidden categories of every kind, as they were last saved.
