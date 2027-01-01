@@ -194,6 +194,8 @@ void main() {
     final once = file.lengthSync();
     await content.sync(playlist);
     await content.sync(playlist);
-    expect(file.lengthSync(), once);
+    // The saved time is three characters shorter when it falls on a whole
+    // millisecond. Anything left behind by a refresh is longer than that.
+    expect(file.lengthSync(), closeTo(once, 3));
   });
 }
