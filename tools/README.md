@@ -7,7 +7,7 @@ reproducible and the placeholder assets regenerable.
 | Tool | What it does | Run |
 |---|---|---|
 | `make_branding.py` | regenerates the neutral placeholder logo and backgrounds into `app/assets/branding/` | `python tools/make_branding.py` |
-| `make_app_icons.py` | renders the iOS `AppIcon.appiconset` and the Windows `app_icon.ico` from the branding mark | `python tools/make_app_icons.py` |
+| `make_app_icons.py` | renders the iOS `AppIcon.appiconset`, the Windows `app_icon.ico` and the Android launcher icon from the branding mark | `python tools/make_app_icons.py` |
 | `build_windows_installer.ps1` | packages the Windows build into `dist\re_iptv-<version>-windows-x64-setup.exe` | `powershell -ExecutionPolicy Bypass -File tools/build_windows_installer.ps1` |
 | `windows_installer.iss` | the Inno Setup script that one compiles — edit it, do not run it alone | — |
 | `make_plugin_junctions.ps1` | creates the Windows plugin links as junctions, so a build works without Developer Mode | `powershell -ExecutionPolicy Bypass -File tools/make_plugin_junctions.ps1` |
@@ -27,10 +27,11 @@ Edit the constants at the top of the file for different colours, or point
 
 ## `make_app_icons.py`
 
-Writes both icon sets from the branding mark: every size in
+Writes the icon sets from the branding mark: every size in
 `app/ios/Runner/Assets.xcassets/AppIcon.appiconset` (the size list is read from
-its `Contents.json`, so it cannot drift from what Xcode expects) and
-`app/windows/runner/resources/app_icon.ico`, which is also the installer's icon.
+its `Contents.json`, so it cannot drift from what Xcode expects),
+`app/windows/runner/resources/app_icon.ico`, which is also the installer's icon, and
+the `mipmap-*` bitmaps in `app/android/app/src/main/res`.
 
 The plate is drawn full bleed — square corners, no rim — because the OS masks an
 icon to its own shape: a rounded plate inside a rounded mask shows the canvas at
@@ -41,7 +42,13 @@ The Windows icon is assembled from nine separately drawn sizes rather than one
 image shrunk, and drops the word mark below 48 px, where it is three gold smudges
 in the taskbar and the play triangle carries the mark on its own.
 
-Run it again after changing the branding mark.
+The Android icon is adaptive: separate background and foreground layers, joined by
+the hand-written `mipmap-anydpi-v26/ic_launcher.xml`, which the launcher masks to its
+own shape. It has the play mark without the word mark. `ic_launcher.png` is the
+fallback for Android 7 and older, with its corners already rounded.
+
+Run it again after changing the branding mark, on Windows: the word mark is drawn with
+Segoe UI, and elsewhere the iOS and Windows icons come out in another font.
 
 ## `build_windows_installer.ps1` and `windows_installer.iss`
 

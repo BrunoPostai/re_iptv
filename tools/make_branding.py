@@ -134,7 +134,19 @@ def make_background(path, inner, outer, dots, spacing=15, alpha=110, dot_colour=
     print("wrote", path)
 
 
-def make_logo(path, size, full_bleed=False, wordmark=True):
+def play_triangle(size, wordmark=True):
+    """Corners of the play mark for a square plate of [size] pixels.
+
+    Without a word mark underneath there is nothing to balance against, so it
+    sits in the middle and grows into the space.
+    """
+    cx = size / 2.0
+    cy = size * (0.47 if wordmark else 0.52)
+    tri = size * (0.20 if wordmark else 0.26)
+    return [(cx - tri * 0.75, cy - tri), (cx - tri * 0.75, cy + tri), (cx + tri * 0.95, cy)]
+
+
+def make_logo(path, size, full_bleed=False, wordmark=True, play=True):
     image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     pad = 0 if full_bleed else int(size * 0.06)
@@ -160,15 +172,8 @@ def make_logo(path, size, full_bleed=False, wordmark=True):
     image = Image.alpha_composite(image, plate)
     draw = ImageDraw.Draw(image)
 
-    # Play triangle. Without a word mark underneath there is nothing to balance
-    # against, so it sits in the middle and grows into the space.
-    cx = size / 2.0
-    cy = size * (0.47 if wordmark else 0.52)
-    tri = size * (0.20 if wordmark else 0.26)
-    draw.polygon(
-        [(cx - tri * 0.75, cy - tri), (cx - tri * 0.75, cy + tri), (cx + tri * 0.95, cy)],
-        fill=(255, 255, 255, 255),
-    )
+    if play:
+        draw.polygon(play_triangle(size, wordmark), fill=(255, 255, 255, 255))
 
     # Word mark. It is legible down to about 32 px; below that it is three gold
     # smudges, so the Windows icon set drops it and keeps the play mark.

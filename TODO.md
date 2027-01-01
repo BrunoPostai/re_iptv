@@ -1371,6 +1371,17 @@ off until a new one is set. iOS still stores plain text.
 The playlists should play and the PIN should still be asked for, also after a second
 start.
 
+## 47. Android has its own launcher icon — `[~]`
+
+Android still showed Flutter's logo on the home screen and in the app drawer. It now
+has the same play mark on the blue plate as Windows and iOS, as an adaptive icon that
+the launcher can cut to any shape, and a themed version for Android 13 and later.
+`tools/make_app_icons.py` draws it with the others. It leaves out the word mark, because
+the launcher writes the name underneath.
+
+**To check:** install the build on the phone. The new icon should be on the home screen
+and in the app drawer; some launchers keep the old one until the phone restarts.
+
 ---
 
 ## 47. A forgotten PIN can be replaced — `[~]`
@@ -1398,10 +1409,5 @@ with playlists and favourites still there.
 
 ## Backlog
 
-- Android still uses the launcher icon `flutter create` made: Flutter's logo, on the
-  home screen and in the app drawer. Windows and iOS now have proper ones
-  (`tools/make_app_icons.py`); Android needs an adaptive icon (`mipmap-anydpi-v26` with
-  foreground and background layers) rather than a flat bitmap, or the mark is clipped
-  by whatever shape the launcher masks it to.
 - Preview: optional custom "offline" image via `branding`, if the built-in card
   is not wanted.
