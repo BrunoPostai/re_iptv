@@ -320,6 +320,37 @@ class AppStorage {
   Future<void> saveCategories(Box<dynamic> box, ContentKindKey key, List<Category> values) =>
       _writeList(box, key.storeKey, values.map((e) => e.toJson()).toList());
 
+  /// Replaces the whole catalogue in one write, so that the box holds either the
+  /// old one or the new one and never a mix, and records when that was.
+  ///
+  /// Encoded in a background isolate for the same reason it is decoded in one: the
+  /// viewer may be browsing the saved catalogue meanwhile.
+  Future<void> saveCatalogue(
+    Box<dynamic> box, {
+    required Map<ContentKindKey, List<Category>> categories,
+    required List<Channel> channels,
+    required List<Movie> movies,
+    required List<Series> series,
+    required DateTime updatedAt,
+  }) async {
+    final entries = <String, String>{
+      for (final MapEntry(:key, :value) in categories.entries)
+        key.storeKey: json.encode(value),
+      ContentKeys.channels: await compute(_encodeList, channels),
+      ContentKeys.movies: await compute(_encodeList, movies),
+      ContentKeys.series: await compute(_encodeList, series),
+      ContentKeys.updatedAt: updatedAt.toIso8601String(),
+    };
+    await box.putAll(entries);
+    // Hive appends, and by itself only tidies up after some sixty replaced
+    // entries: about ten catalogues, all of them read whenever the box is opened.
+    try {
+      await box.compact();
+    } catch (error) {
+      log('The catalogue file could not be compacted (${error.runtimeType})');
+    }
+  }
+
   /// One channel's stored guide listings, or empty when none were kept.
   ///
   /// Decoded on the calling isolate, unlike the catalogue: this is a few dozen
@@ -392,8 +423,10 @@ enum ContentKindKey {
   final String storeKey;
 }
 
-// Top-level, so [compute] can run them in a background isolate. Each one is
+// Top-level, so [compute] can run them in a background isolate. Each parser is
 // handed a raw JSON string and returns finished models.
+
+String _encodeList(List<Object> models) => json.encode(models);
 
 List<Channel> _parseChannels(String raw) => _parseList(raw, Channel.fromJson);
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
@@ -88,59 +89,112 @@ class ContentRepository {
     return catalogue.series = UnmodifiableListView(await _storage.series(box));
   }
 
-  bool get hasCache => false;
+  final StreamController<String> _updates = StreamController.broadcast();
 
+  /// The id of each playlist whose catalogue has just been replaced, for screens
+  /// showing the one before it.
+  Stream<String> get updates => _updates.stream;
+
+  /// When the saved catalogue of [playlist] was downloaded, if that is known.
   Future<DateTime?> lastSync(Playlist playlist) async {
-    final raw = _storage.readSetting<String>(StoreKeys.contentUpdateDate, '');
-    if (raw.isEmpty) return null;
-    return DateTime.tryParse(raw);
+    final raw = (await _box(playlist)).get(ContentKeys.updatedAt);
+    return raw is String ? DateTime.tryParse(raw) : null;
   }
+
+  /// Whether the saved catalogue of [playlist] has to be downloaded again before
+  /// it can be relied on: there is none, or it is older than [catalogueMaxAge].
+  Future<bool> needsSync(Playlist playlist) async {
+    // The stream addresses of an M3U playlist are only in the file itself, which
+    // is not saved: without downloading it, nothing in the catalogue would play.
+    if (playlist.type != PlaylistType.xc) return true;
+    final box = await _box(playlist);
+    // An empty list is as likely to be a panel having a bad day as a playlist with
+    // nothing in it, so an entirely empty catalogue is asked for again.
+    final empty = [ContentKeys.channels, ContentKeys.movies, ContentKeys.series]
+        .every((key) => const [null, '', '[]'].contains(box.get(key)));
+    if (empty) return true;
+    final updatedAt = await lastSync(playlist);
+    if (updatedAt == null) return true;
+    final age = DateTime.now().difference(updatedAt);
+    // Negative when the clock has been put back since, which says nothing of how
+    // old the catalogue is.
+    return age.isNegative || age >= catalogueMaxAge;
+  }
+
+  /// Downloads under way, by playlist id.
+  final Map<String, Future<void>> _syncs = {};
 
   /// Pulls the full catalogue from the source and stores it.
   ///
-  /// Throws [SourceRejectedException], leaving the store alone, when the provider
-  /// answers but turns the account away.
+  /// The saved catalogue stays readable until all of the new one has arrived, and
+  /// is left alone if any of it does not. Throws [SourceRejectedException] when the
+  /// provider answers but turns the account away. [auth] is the provider's answer
+  /// when the caller has just asked for it.
+  ///
+  /// A call made while the same playlist is already downloading waits for that
+  /// download rather than starting another.
   Future<void> sync(
     Playlist playlist, {
+    PlaylistAuth? auth,
     void Function(String stage, double progress)? onProgress,
-  }) async {
-    _playlists.requireLogin(playlist);
-    // Dropped before anything is written, not after: a sync that fails halfway
-    // has still changed the store, and the cache must not outlive that.
-    _catalogues.remove(playlist.id);
-    final source = _playlists.sourceFor(playlist);
-    final box = await _box(playlist);
-    onProgress?.call('authenticating', 0.05);
-    // Nothing has been written yet, and nothing may be: a refused account has an
-    // empty catalogue, which would replace the saved one.
-    final rejection = (await source.authenticate()).rejection;
-    if (rejection != null) throw SourceRejectedException(rejection);
+  }) {
+    final running = _syncs[playlist.id];
+    if (running != null) return running;
+    late final Future<void> started;
+    started = _sync(playlist, auth, onProgress).whenComplete(() {
+      if (identical(_syncs[playlist.id], started)) _syncs.remove(playlist.id);
+    });
+    return _syncs[playlist.id] = started;
+  }
 
-    onProgress?.call('live', 0.15);
-    final liveCategories = await source.categories(ContentKind.live);
-    await _storage.saveCategories(box, ContentKindKey.live, liveCategories);
-    final channelList = await source.channels();
-    await _storage.saveChannels(box, channelList);
+  Future<void> _sync(
+    Playlist playlist,
+    PlaylistAuth? auth,
+    void Function(String stage, double progress)? onProgress,
+  ) async {
+    try {
+      _playlists.requireLogin(playlist);
+      final source = _playlists.sourceFor(playlist);
+      final box = await _box(playlist);
+      onProgress?.call('authenticating', 0.05);
+      // A refused account has an empty catalogue, which would replace the saved one.
+      final rejection = (auth ?? await source.authenticate()).rejection;
+      if (rejection != null) throw SourceRejectedException(rejection);
 
-    onProgress?.call('movies', 0.45);
-    final movieCategories = await source.categories(ContentKind.movie);
-    await _storage.saveCategories(box, ContentKindKey.movie, movieCategories);
-    final movieList = await source.movies();
-    await _storage.saveMovies(box, movieList);
+      onProgress?.call('live', 0.15);
+      final liveCategories = await source.categories(ContentKind.live);
+      final channelList = await source.channels();
 
-    onProgress?.call('series', 0.75);
-    final seriesCategories = await source.categories(ContentKind.series);
-    await _storage.saveCategories(box, ContentKindKey.series, seriesCategories);
-    final seriesList = await source.series();
-    await _storage.saveSeries(box, seriesList);
-    // Each was kept since the series was first opened: refetched on the next visit,
-    // or episodes added since would never show.
-    await _storage.deleteKeys(box, _storage.keysStartingWith(box, 'series-info-'));
+      onProgress?.call('movies', 0.45);
+      final movieCategories = await source.categories(ContentKind.movie);
+      final movieList = await source.movies();
 
-    await _storage.writeSetting(
-      StoreKeys.contentUpdateDate,
-      DateTime.now().toIso8601String(),
-    );
+      onProgress?.call('series', 0.75);
+      final seriesCategories = await source.categories(ContentKind.series);
+      final seriesList = await source.series();
+
+      // Each was kept since the series was first opened: refetched on the next
+      // visit, or episodes added since would never show.
+      await _storage.deleteKeys(box, _storage.keysStartingWith(box, 'series-info-'));
+      final now = DateTime.now();
+      await _storage.saveCatalogue(
+        box,
+        categories: {
+          ContentKindKey.live: liveCategories,
+          ContentKindKey.movie: movieCategories,
+          ContentKindKey.series: seriesCategories,
+        },
+        channels: channelList,
+        movies: movieList,
+        series: seriesList,
+        updatedAt: now,
+      );
+      await _storage.writeSetting(StoreKeys.contentUpdateDate, now.toIso8601String());
+    } finally {
+      // After the write, so that nothing read while it was under way is kept.
+      _catalogues.remove(playlist.id);
+    }
+    _updates.add(playlist.id);
     onProgress?.call('ready', 1);
   }
 
@@ -422,6 +476,9 @@ class ContentRepository {
   /// Drops what can be downloaded again — catalogue, series details, guide — and
   /// keeps what the viewer made: favourites, watched marks and resume positions.
   Future<void> clearCatalogue(Playlist playlist) async {
+    // A download that has already stored its catalogue is about to lose it, so the
+    // next one must not settle for waiting on it.
+    _syncs.remove(playlist.id);
     _catalogues.remove(playlist.id);
     final box = await _box(playlist);
     await box.deleteAll(box.keys.where((key) => !_viewerKeys.contains(key)).toList());

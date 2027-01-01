@@ -47,8 +47,8 @@ class StoreKeys {
   /// mistaken for an unknown one.
   static const languages = 'languages';
 
-  /// When the catalogue was last imported, as an ISO-8601 string, in the
-  /// **settings** box.
+  /// When any catalogue was last imported, as an ISO-8601 string, in the
+  /// **settings** box. How old one playlist's is, is [ContentKeys.updatedAt].
   static const contentUpdateDate = 'saved-content-update-date';
   static const hideLiveCategories = 'hide-live-categories';
   static const hideVodCategories = 'hide-vod-categories';
@@ -80,11 +80,20 @@ class ContentKeys {
   static const continueMovies = 'continue-watch-movies';
   static const continueSeries = 'continue-watch-episods';
 
+  /// When this playlist's catalogue was downloaded, as an ISO-8601 string.
+  static const updatedAt = 'catalogue-updated-at';
+
   /// Prefix of the guide listings kept in a content box: one entry per channel per
   /// day, keyed `epg-<date>-<streamId>`, so a day's entries can be found and
   /// dropped by key alone.
   static const epg = 'epg';
 }
+
+/// How old a saved catalogue may be before opening the app downloads it again.
+///
+/// Providers add films and episodes about daily. Until then the saved one is used
+/// as it is, and "Refresh content" fetches a new one at any time.
+const catalogueMaxAge = Duration(hours: 12);
 
 /// How long a search box waits for typing to pause before it filters.
 ///

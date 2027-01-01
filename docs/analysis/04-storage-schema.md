@@ -63,7 +63,8 @@ Notes:
 * `device-id` **does not exist** — the key is `windows-device-id`.
 * `saved-content-update-date` lives in the **settings** box, not per playlist. The
   recreation writes an ISO-8601 string there; the original's own value is a
-  `yyyy-MM-dd HH…` string.
+  `yyyy-MM-dd HH…` string. How old each playlist's own catalogue is, the recreation
+  keeps in that playlist's content box, as `catalogue-updated-at`.
 * `languages` holds a full `[{code, name, words}]` document, i.e. the app caches
   the server's translations locally. The recreation reads its languages from
   `assets/languages/` instead and simply tolerates this key existing.
