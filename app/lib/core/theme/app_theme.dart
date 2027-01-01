@@ -38,6 +38,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.panel,
     required this.panelAlt,
     required this.sidebar,
+    required this.tint,
   });
 
   factory AppPalette.from(ThemeSpec spec) {
@@ -53,6 +54,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       panel: surface(const Color(0xFF0B1626), 0.18, 0.90),
       panelAlt: surface(const Color(0xFF152740), 0.18, 0.95),
       sidebar: surface(const Color(0xFF0A1420), 0.16, 0.80),
+      tint: Color(spec.tint ?? spec.accent),
     );
   }
 
@@ -65,6 +67,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     panel: AppColors.panel,
     panelAlt: AppColors.panelAlt,
     sidebar: AppColors.sidebar,
+    tint: AppColors.blueDark,
   );
 
   /// Headings, favourite stars, selection and hover: what the original painted
@@ -81,17 +84,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color panelAlt;
   final Color sidebar;
 
+  /// What the four colours below lean towards: the accent, unless the theme
+  /// names another.
+  final Color tint;
+
   /// The flat floor of a screen that has no picture behind it: near-black, with
-  /// just enough of the accent in it to belong to the theme.
-  Color get ground => Color.alphaBlend(accent.withValues(alpha: 0.03), const Color(0xFF130F18));
+  /// just enough colour in it to belong to the theme.
+  Color get ground => _tinted(0.6, 0.076);
 
   /// A card on that floor, and the step above it for what sits on a card.
-  Color get surface => Color.alphaBlend(accent.withValues(alpha: 0.03), const Color(0xFF221D2C));
-  Color get surfaceRaised =>
-      Color.alphaBlend(accent.withValues(alpha: 0.05), const Color(0xFF393046));
+  Color get surface => _tinted(0.6, 0.143);
+  Color get surfaceRaised => _tinted(0.55, 0.23);
 
   /// Secondary lettering on any of the three.
-  Color get muted => Color.alphaBlend(accent.withValues(alpha: 0.05), const Color(0xFFB9AFC2));
+  Color get muted => _tinted(0.35, 0.72);
+
+  /// [tint]'s hue at a fixed lightness, so lettering reads the same in every
+  /// theme, with a share of its saturation.
+  Color _tinted(double share, double lightness) {
+    final hsl = HSLColor.fromColor(tint);
+    return hsl.withSaturation(hsl.saturation * share).withLightness(lightness).toColor();
+  }
 
   static AppPalette of(BuildContext context) =>
       Theme.of(context).extension<AppPalette>() ?? fallback;
@@ -104,6 +117,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? panel,
     Color? panelAlt,
     Color? sidebar,
+    Color? tint,
   }) {
     return AppPalette(
       accent: accent ?? this.accent,
@@ -112,6 +126,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       panel: panel ?? this.panel,
       panelAlt: panelAlt ?? this.panelAlt,
       sidebar: sidebar ?? this.sidebar,
+      tint: tint ?? this.tint,
     );
   }
 
@@ -125,6 +140,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       panel: Color.lerp(panel, other.panel, t)!,
       panelAlt: Color.lerp(panelAlt, other.panelAlt, t)!,
       sidebar: Color.lerp(sidebar, other.sidebar, t)!,
+      tint: Color.lerp(tint, other.tint, t)!,
     );
   }
 }

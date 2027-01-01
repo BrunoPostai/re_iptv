@@ -3,14 +3,15 @@
 ## The shelves layout
 
 Home, Live TV and the desktop's side menu are drawn from four colours that
-`AppPalette` derives from the theme's accent, so every theme has them:
+`AppPalette` derives from the theme's accent, or from its `tint` when it names one, so
+every theme has them:
 
-| Getter | In the Plum theme | Used for |
+| Getter | In the blue theme | Used for |
 |---|---|---|
-| `ground` | near-black plum | the page, and lettering on a white button |
+| `ground` | near-black navy | the page, and lettering on a white button |
 | `surface` | one step up | channel cards, chips, the phone's tab bar |
 | `surfaceRaised` | two steps up | secondary buttons, hover, the chosen menu entry |
-| `muted` | grey-lilac | secondary lettering |
+| `muted` | grey-blue | secondary lettering |
 
 White marks the one thing to press and the one thing chosen; the accent is kept for
 progress. A channel card's band takes one of nine fixed colours by the channel's place

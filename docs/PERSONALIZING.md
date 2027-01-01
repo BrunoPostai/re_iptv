@@ -79,7 +79,8 @@ tile. Use this to ship a reduced build, e.g. a movies-only player.
 ```
 
 `background` is any image path (asset / file / URL), `accent` is the seed colour
-used for selection and focus states. Themes are selectable at runtime from
+used for selection and focus states. Cards and menus lean towards the accent too; add
+`"tint": "#RRGGBB"` to give them another colour. Themes are selectable at runtime from
 **Settings → Change Theme**.
 
 ## Player defaults

@@ -42,6 +42,19 @@ void main() {
     expect(cold.panelAlt, isNot(AppColors.panelAlt));
   });
 
+  test('cards and menus take the hue of the accent, or of the tint a theme names', () {
+    double hue(Color c) => HSLColor.fromColor(c).hue;
+    for (final spec in [blue, gold]) {
+      final palette = AppPalette.from(spec);
+      for (final color in [palette.ground, palette.surface, palette.surfaceRaised, palette.muted]) {
+        expect(hue(color), closeTo(hue(palette.accent), 6));
+      }
+    }
+    final tinted = ThemeSpec.fromJson({...gold.toJson(), 'tint': '#2C6FBB'});
+    expect(AppPalette.from(tinted).surface, AppPalette.from(blue).surface);
+    expect(ThemeSpec.fromJson(tinted.toJson()).tint, tinted.tint);
+  });
+
   test('a palette blends into another so a theme change does not snap', () {
     final cold = AppPalette.from(blue);
     final warm = AppPalette.from(gold);

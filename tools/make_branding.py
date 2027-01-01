@@ -19,13 +19,13 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "assets", "branding")
 
-# The mark's two colours: the Plum theme's accent, and the plum it sits on.
-PLATE = (239, 111, 146)
-MARK = (43, 29, 54)
+# The mark's two colours: the default theme's blue accent, and white.
+PLATE = (44, 111, 187)
+MARK = (255, 255, 255)
 
 # The same mark for the other themes, as (plate, mark).
 THEME_LOGOS = {
-    "main": ((44, 111, 187), (255, 255, 255)),
+    "plum": ((239, 111, 146), (43, 29, 54)),
     "honor": ((224, 168, 60), (36, 26, 8)),
     "black": ((16, 22, 32), (110, 160, 214)),
 }

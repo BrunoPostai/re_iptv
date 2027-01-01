@@ -151,6 +151,10 @@ class ThemeSpec {
   final int accent;
   final bool dark;
 
+  /// The colour the page, the cards and the menus lean towards, for a theme that
+  /// wants another than its accent there.
+  final int? tint;
+
   /// The mark a theme draws in its own colours, when the provider shipped one.
   ///
   /// The app icon is part of the skin: gold looks right on the banner and
@@ -165,6 +169,7 @@ class ThemeSpec {
     required this.background,
     this.accent = 0xFF2196F3,
     this.dark = true,
+    this.tint,
     this.logo,
     this.logoSmall,
   });
@@ -175,6 +180,7 @@ class ThemeSpec {
         background: j['background'] as String? ?? 'assets/branding/bg_main.jpg',
         accent: _parseColor(j['accent'] as String?),
         dark: j['dark'] as bool? ?? true,
+        tint: j['tint'] is String ? _parseColor(j['tint'] as String) : null,
         logo: j['logo'] as String?,
         logoSmall: j['logo_small'] as String?,
       );
@@ -191,6 +197,7 @@ class ThemeSpec {
         'background': background,
         'accent': '#${accent.toRadixString(16).padLeft(8, '0').substring(2)}',
         'dark': dark,
+        if (tint case final tint?) 'tint': '#${tint.toRadixString(16).padLeft(8, '0').substring(2)}',
         if (logo != null) 'logo': logo,
         if (logoSmall != null) 'logo_small': logoSmall,
       };

@@ -11,10 +11,9 @@
   the chosen channel's preview and schedule. On channels with catch-up, **Start over**
   plays the current programme from its beginning.
 - **Resume** and **From the start** on Home play a film without opening its page first.
-- A new theme, **Plum**, is the default. If you had picked a theme yourself it is kept;
-  change it under Settings.
-- **A new app icon** on Windows and Android: an R with a play button in it. Each theme
-  shows it in its own colours.
+- A new theme, **Plum**. Choose it under Settings; the blue one is still the default.
+- **A new app icon** on Windows and Android: a white R with a play button in it, on
+  blue. Inside the app each theme shows it in its own colours.
 
 ### Changed
 
