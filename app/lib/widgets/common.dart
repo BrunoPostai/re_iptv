@@ -16,6 +16,11 @@ import '../core/utils/formatters.dart';
 double fitWidth(BuildContext context, double preferred, {double inset = 32}) =>
     math.min(preferred, MediaQuery.sizeOf(context).width - inset);
 
+/// [pixels] grown with the viewer's text size, for a box whose height has to be
+/// fixed around words.
+double textRoom(BuildContext context, double pixels) =>
+    pixels * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
+
 /// Paints the configured background image behind a screen, with a dark scrim so
 /// that foreground content stays readable on any artwork.
 class AppBackground extends StatelessWidget {
@@ -32,6 +37,8 @@ class AppBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A theme that names no picture is a flat one, not one whose picture is lost.
+    final flat = image.isEmpty;
     final provider = resolveImage(image);
     // Android 15 and later draw the app edge to edge, so the navigation bar sits
     // over the bottom of the page instead of below it. The artwork still wants
@@ -43,11 +50,15 @@ class AppBackground extends StatelessWidget {
     // field had just opened.
     final safe = MediaQuery.paddingOf(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0xFF04080F)),
+      decoration: BoxDecoration(
+        color: flat ? context.palette.ground : const Color(0xFF04080F),
+      ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (provider != null)
+          if (flat)
+            const SizedBox.shrink()
+          else if (provider != null)
             Image(
               image: provider,
               fit: BoxFit.cover,
@@ -59,9 +70,8 @@ class AppBackground extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Colors.black.withValues(alpha: scrim + 0.15),
-                  Colors.black.withValues(alpha: scrim * 0.5),
-                  Colors.black.withValues(alpha: scrim + 0.15),
+                  for (final alpha in flat ? const [0.0, 0.0] : [scrim + 0.15, scrim * 0.5, scrim + 0.15])
+                    Colors.black.withValues(alpha: alpha),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -98,53 +108,39 @@ class _FallbackArtwork extends StatelessWidget {
   }
 }
 
-/// Big gold heading used by the category screens ("Live Channels", "Movies"…).
+/// The name of a screen ("Live TV", "Movies"…), the largest words on it.
 class ScreenHeading extends StatelessWidget {
-  const ScreenHeading({
-    super.key,
-    required this.title,
-    this.color,
-    this.trailing,
-    this.subtitle,
-  });
+  const ScreenHeading({super.key, required this.title, this.subtitle});
 
   final String title;
-
-  /// Defaults to the theme's accent, which is what the original painted gold.
-  final Color? color;
-  final Widget? trailing;
   final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final colour = color ?? palette.accent;
-    return Row(
+    final size = WindowClass.of(context).isCompact ? 24.0 : 36.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 4, height: 24, color: colour),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: colour,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-              ),
-            ),
-            if (subtitle != null)
-              Text(
-                subtitle!,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-          ],
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: size,
+            height: 1.1,
+            letterSpacing: -size * 0.014,
+            fontWeight: FontWeight.w900,
+          ),
         ),
-        const Spacer(),
-        if (trailing != null) trailing!,
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: context.palette.muted, fontSize: 12),
+          ),
       ],
     );
   }
@@ -367,44 +363,6 @@ class OutlineButtonX extends StatelessWidget {
         side: const BorderSide(color: AppColors.divider),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-    );
-  }
-}
-
-/// Small pill used to display e.g. "Current Playlist Expired On".
-class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.label, this.value, this.color});
-
-  final String label;
-  final String? value;
-
-  /// Defaults to the theme's accent.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final colour = color ?? palette.accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: colour.withValues(alpha: 0.5)),
-      ),
-      child: RichText(
-        text: TextSpan(
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-          children: [
-            TextSpan(text: '$label '),
-            if (value != null)
-              TextSpan(
-                text: value,
-                style: TextStyle(color: colour, fontWeight: FontWeight.w600),
-              ),
-          ],
-        ),
       ),
     );
   }

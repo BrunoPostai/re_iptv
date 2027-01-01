@@ -81,6 +81,18 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color panelAlt;
   final Color sidebar;
 
+  /// The flat floor of a screen that has no picture behind it: near-black, with
+  /// just enough of the accent in it to belong to the theme.
+  Color get ground => Color.alphaBlend(accent.withValues(alpha: 0.03), const Color(0xFF130F18));
+
+  /// A card on that floor, and the step above it for what sits on a card.
+  Color get surface => Color.alphaBlend(accent.withValues(alpha: 0.03), const Color(0xFF221D2C));
+  Color get surfaceRaised =>
+      Color.alphaBlend(accent.withValues(alpha: 0.05), const Color(0xFF393046));
+
+  /// Secondary lettering on any of the three.
+  Color get muted => Color.alphaBlend(accent.withValues(alpha: 0.05), const Color(0xFFB9AFC2));
+
   static AppPalette of(BuildContext context) =>
       Theme.of(context).extension<AppPalette>() ?? fallback;
 
@@ -131,6 +143,9 @@ Color inkOn(Color fill) =>
     fill.computeLuminance() < 0.18 ? Colors.white : Colors.black87;
 
 class AppTheme {
+  /// Bundled, so that every device draws the same letters.
+  static const fontFamily = 'Red Hat Display';
+
   /// Builds the Material theme for the selected [ThemeSpec].
   static ThemeData build(ThemeSpec spec) {
     final palette = AppPalette.from(spec);
@@ -150,7 +165,7 @@ class AppTheme {
       textTheme: base.textTheme.apply(
         bodyColor: AppColors.textPrimary,
         displayColor: AppColors.textPrimary,
-        fontFamily: 'Segoe UI',
+        fontFamily: fontFamily,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,

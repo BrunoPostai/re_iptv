@@ -18,16 +18,21 @@ import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
+import '../../widgets/category_chips.dart';
 import '../../widgets/category_sidebar.dart';
+import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media_grid.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/smart_image.dart';
 import '../../widgets/title_bar.dart';
 import '../player/player_screen.dart';
+import 'guide_loader.dart';
 
-/// Live TV: category sidebar, channel list and a details/EPG panel.
+/// Live TV. A window shows a wall of channel cards beside the chosen channel; a
+/// phone shows a list under a strip with its preview.
 class LiveScreen extends StatelessWidget {
   const LiveScreen({super.key, this.onMenu});
 
@@ -93,6 +98,14 @@ class _LiveBodyState extends State<_LiveBody> {
   /// has started is discarded.
   int _selection = 0;
 
+  /// What the channel cards say is on. Made for the playlist this screen was
+  /// opened for; a change of playlist makes a new screen.
+  late final GuideLoader _guide = GuideLoader((streamId) async {
+    final playlist = getIt<PlaylistRepository>().active;
+    if (playlist == null) return const [];
+    return getIt<ContentRepository>().shortEpg(playlist, streamId);
+  });
+
   /// Identifies the guide prefetch run for the current selection, so that a new
   /// selection stops the previous one walking the list.
   int _prefetch = 0;
@@ -101,6 +114,7 @@ class _LiveBodyState extends State<_LiveBody> {
   void dispose() {
     _selectDebounce?.cancel();
     _prefetch++;
+    _guide.dispose();
     _stopPreview();
     super.dispose();
   }
@@ -246,15 +260,54 @@ class _LiveBodyState extends State<_LiveBody> {
     setState(() => _startPreview(channel));
   }
 
+  /// Where the programme on [channel] now can be watched from its beginning, or
+  /// null when the channel keeps no archive or its guide does not say.
+  String? _startOverUrl(Channel channel) {
+    final playlist = getIt<PlaylistRepository>().active;
+    if (playlist == null || !channel.hasArchive) return null;
+    for (final program in _epg) {
+      if (!program.isNow || !program.hasUsableTime) continue;
+      final minutes = program.end.difference(program.start).inMinutes.clamp(1, 240);
+      return getIt<PlaylistRepository>()
+          .sourceFor(playlist)
+          .timeshiftUrl(channel, program.start, minutes);
+    }
+    return null;
+  }
+
+  Future<void> _startOver(Channel channel, String url) async {
+    if (!await unlockCategory(context, channel.categoryId) || !mounted) return;
+    _selectDebounce?.cancel();
+    _selection++;
+    _stopPreview();
+    setState(() {});
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          item: MediaItem(
+            title: channel.name,
+            subtitle: 'From the start',
+            image: channel.icon,
+            url: url,
+            streamId: channel.streamId,
+            kind: 'live',
+            parentId: channel.streamId,
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() => _startPreview(channel));
+  }
+
   @override
   Widget build(BuildContext context) {
     final config = getIt<AppConfig>();
     final settings = context.watch<SettingsBloc>().state;
     final compact = WindowClass.of(context).isCompact;
 
-    // A phone gets one pane at a time: the category sidebar becomes a drawer
-    // and the details panel becomes the page itself, so a channel is picked,
-    // read and then watched. The desktop keeps its three panes side by side.
+    // A phone gets one pane at a time, with the categories in a drawer. A window
+    // has the cards and the chosen channel side by side; the drawer is there for
+    // the categories its row of chips has no room for.
     final heading = BlocBuilder<PlaylistBloc, PlaylistState>(
       builder: (context, playlistState) => ScreenHeading(
         title: 'Live Channels',
@@ -295,7 +348,7 @@ class _LiveBodyState extends State<_LiveBody> {
         },
         child: Scaffold(
           key: _scaffoldKey,
-          drawer: compact ? _categoryDrawer(state, settings.isHidden) : null,
+          drawer: _categoryDrawer(state, settings.isHidden),
           body: AppBackground(
             image: settings.theme.background,
             child: Column(
@@ -320,29 +373,33 @@ class _LiveBodyState extends State<_LiveBody> {
                       ),
                   ],
                 ),
-                // On a phone the heading keeps the sort order and reload button
-                // beside it and the search box takes the line below.
-                ScreenHeader(
-                  heading: heading,
-                  search: search,
-                  controls: [sort, reload],
-                ),
-                Expanded(
-                  child: compact
-                      ? Column(
-                          children: [
-                            if (_selected != null) _compactPreview(settings.isHidden),
-                            Expanded(child: _buildList(state)),
-                          ],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _categorySidebar(state, settings.isHidden),
-                            Expanded(child: _buildList(state)),
-                            _detailsPanel(hidden: settings.isHidden),
-                          ],
+                if (compact) ...[
+                  // The heading keeps the sort order and reload button beside it
+                  // and the search box takes the line below.
+                  ScreenHeader(heading: heading, search: search, controls: [sort, reload]),
+                  if (_selected != null) _compactPreview(settings.isHidden),
+                  Expanded(child: _buildList(state)),
+                ] else
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _wall(
+                            state,
+                            settings.isHidden,
+                            title: settings.l10n.t('live_tv'),
+                            controls: [
+                              Flexible(child: search),
+                              const SizedBox(width: 10),
+                              sort,
+                              reload,
+                            ],
+                          ),
                         ),
+                        _detailsPanel(hidden: settings.isHidden),
+                      ],
+                    ),
                 ),
               ],
             ),
@@ -352,16 +409,46 @@ class _LiveBodyState extends State<_LiveBody> {
     );
   }
 
-  Widget _categorySidebar(ContentState state, bool Function(String id) hidden) {
-    return CategorySidebar(
-      rows: state.rows,
-      selectedId: state.selectedCategoryId,
-      onSelected: (id) => context.read<ContentBloc>().add(ContentCategorySelected(id)),
-      isHidden: hidden,
+  /// The window's left side: heading, categories and the channel cards.
+  Widget _wall(
+    ContentState state,
+    bool Function(String id) hidden, {
+    required String title,
+    required List<Widget> controls,
+  }) {
+    final narrow = !WindowClass.of(context).isExpanded;
+    final inset = narrow ? 16.0 : 36.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, 0, 20, 0),
+          child: Row(
+            children: [
+              ScreenHeading(title: title),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: controls),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, 16, 20, 0),
+          child: CategoryChips(
+            rows: state.rows,
+            selectedId: state.selectedCategoryId,
+            isHidden: hidden,
+            onSelected: (id) => context.read<ContentBloc>().add(ContentCategorySelected(id)),
+            onMore: () => _scaffoldKey.currentState?.openDrawer(),
+          ),
+        ),
+        Expanded(child: _buildCards(state, inset)),
+      ],
     );
   }
 
-  /// The category list, as a drawer, for screens too narrow to hold a sidebar.
+  /// Every category, as a drawer.
   Widget _categoryDrawer(ContentState state, bool Function(String id) hidden) {
     // The sidebar's own colour is 80% opaque, which reads as glass beside a
     // list and as the list showing through a drawer. The drawer gets a solid
@@ -480,12 +567,12 @@ class _LiveBodyState extends State<_LiveBody> {
     );
   }
 
-  /// The details/EPG panel: a fixed column beside the list, or the whole page
-  /// when there is no room for both.
-  Widget _detailsPanel({double? width = 320, required bool Function(String id) hidden}) {
+  /// The chosen channel, in a column beside the cards.
+  Widget _detailsPanel({required bool Function(String id) hidden}) {
     final channel = _selected;
+    final startOver = channel == null ? null : _startOverUrl(channel);
     return _DetailsPanel(
-      width: width,
+      width: WindowClass.of(context).isExpanded ? 346 : 280,
       channel: channel,
       epg: _epg,
       loading: _loadingEpg,
@@ -493,6 +580,9 @@ class _LiveBodyState extends State<_LiveBody> {
       previewSequence: _previewSequence,
       locked: channel != null && hidden(channel.categoryId),
       onPlay: channel == null ? null : () => _play(channel),
+      onStartOver: startOver == null || startOver.isEmpty
+          ? null
+          : () => _startOver(channel!, startOver),
     );
   }
 
@@ -509,7 +599,8 @@ class _LiveBodyState extends State<_LiveBody> {
     });
   }
 
-  Widget _buildList(ContentState state) {
+  /// What stands in for the channels while there are none to show.
+  Widget? _noChannels(ContentState state) {
     if (state.loading && state.rows.isEmpty) {
       return const LoadingBlock(message: 'Loading channels...');
     }
@@ -522,6 +613,45 @@ class _LiveBodyState extends State<_LiveBody> {
     if (state.channels.isEmpty) {
       return const EmptyBlock(message: 'No channels in this category.', icon: Icons.tv_off);
     }
+    return null;
+  }
+
+  Widget _buildCards(ContentState state, double inset) {
+    final instead = _noChannels(state);
+    if (instead != null) return instead;
+    final isHidden = context.read<SettingsBloc>().state.isHidden;
+    return GridView.builder(
+      // A new category starts at its top rather than where the last one was.
+      key: PageStorageKey('channels-${state.selectedCategoryId}'),
+      padding: EdgeInsets.fromLTRB(inset, 18, 20, 24),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 272,
+        mainAxisExtent: ChannelCard.heightOf(context),
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 14,
+      ),
+      itemCount: state.channels.length,
+      itemBuilder: (context, index) {
+        final channel = state.channels[index];
+        return ChannelCard(
+          key: ValueKey(channel.streamId),
+          channel: channel,
+          guide: _guide,
+          selected: _selected?.streamId == channel.streamId,
+          locked: isHidden(channel.categoryId),
+          favorite: state.favorites.contains('${channel.streamId}'),
+          onToggleFavorite: () =>
+              context.read<ContentBloc>().add(ContentFavoriteToggled(channel.streamId)),
+          onTap: () => _select(channel),
+          onLongPress: () => _play(channel),
+        );
+      },
+    );
+  }
+
+  Widget _buildList(ContentState state) {
+    final instead = _noChannels(state);
+    if (instead != null) return instead;
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: state.channels.length,
@@ -562,13 +692,11 @@ class _DetailsPanel extends StatelessWidget {
     required this.previewSequence,
     required this.locked,
     required this.onPlay,
-    this.width = 320,
+    required this.onStartOver,
+    required this.width,
   });
 
-  /// A fixed column beside the channel list, or null to fill the page when the
-  /// panel is the page.
-  final double? width;
-
+  final double width;
   final Channel? channel;
   final List<EpgProgram> epg;
   final bool loading;
@@ -581,67 +709,92 @@ class _DetailsPanel extends StatelessWidget {
   final bool locked;
   final VoidCallback? onPlay;
 
+  /// Null when what is on now cannot be watched from its beginning.
+  final VoidCallback? onStartOver;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final channel = this.channel;
+    if (channel == null) {
+      return SizedBox(
+        width: width,
+        child: const EmptyBlock(
+          message: 'Pick a channel to see what is on.',
+          icon: Icons.live_tv,
+        ),
+      );
+    }
+    final at = epg.indexWhere((program) => program.isNow);
+    final now = at < 0 || epg[at].title.isEmpty ? null : epg[at];
+    final detail = [
+      if (now != null) '${channel.name}, until ${clockOf(now.end)}',
+      if (channel.hasArchive) 'Catch up: ${channel.archiveDuration} days',
+    ];
     return Container(
       width: width,
-      decoration: BoxDecoration(
-        color: palette.sidebar,
-        // A divider only separates the panel from something to its left.
-        border: width == null
-            ? null
-            : const Border(left: BorderSide(color: AppColors.divider)),
-      ),
-      child: channel == null
-          ? const EmptyBlock(message: 'Select a channel to see details.', icon: Icons.info_outline)
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _PreviewBox(
-                    channel: channel!,
-                    preview: preview,
-                    sequence: previewSequence,
-                    locked: locked,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    channel!.name,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: palette.accent,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (channel!.hasArchive)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        'Catch up · ${channel!.archiveDuration} days',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                  AccentButton(label: 'Watch', icon: Icons.play_arrow, onPressed: onPlay),
-                  const Divider(height: 28, color: AppColors.divider),
-                  Text(
-                    'PROGRAMME GUIDE',
-                    style: TextStyle(
-                      color: palette.accent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(child: _GuideList(epg: epg, loading: loading)),
-                ],
+      padding: const EdgeInsets.fromLTRB(4, 14, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PreviewBox(
+            channel: channel,
+            preview: preview,
+            sequence: previewSequence,
+            locked: locked,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            now?.title ?? channel.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              height: 1.15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          for (final line in detail)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: palette.muted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Flexible(
+                child: PillButton(
+                  label: 'Watch',
+                  icon: Icons.play_arrow_rounded,
+                  primary: true,
+                  onPressed: onPlay,
+                ),
+              ),
+              if (onStartOver != null) ...[
+                const SizedBox(width: 10),
+                Flexible(child: PillButton(label: 'Start over', onPressed: onStartOver)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'On this channel',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Expanded(child: _GuideList(epg: epg, loading: loading, plain: true)),
+        ],
+      ),
     );
   }
 }
@@ -870,10 +1023,14 @@ class _PreviewButton extends StatelessWidget {
 
 /// Programme guide list, scrolled to whichever programme is on air.
 class _GuideList extends StatefulWidget {
-  const _GuideList({required this.epg, required this.loading});
+  const _GuideList({required this.epg, required this.loading, this.plain = false});
 
   final List<EpgProgram> epg;
   final bool loading;
+
+  /// Time and title on one line each, for the roomy column of a window, instead
+  /// of the phone strip's cards.
+  final bool plain;
 
   @override
   State<_GuideList> createState() => _GuideListState();
@@ -882,7 +1039,7 @@ class _GuideList extends StatefulWidget {
 class _GuideListState extends State<_GuideList> {
   /// Roughly one card plus its margin, used to reach the on-air row before the
   /// list has laid it out.
-  static const _rowEstimate = 72.0;
+  double get _rowEstimate => widget.plain ? 38 : 72;
 
   final _controller = ScrollController();
   final _nowKey = GlobalKey();
@@ -947,6 +1104,7 @@ class _GuideListState extends State<_GuideList> {
       itemBuilder: (context, index) {
         final program = widget.epg[index];
         final now = program.isNow;
+        if (widget.plain) return _plainRow(palette, program, now: now);
         return Container(
           key: now ? _nowKey : null,
           margin: const EdgeInsets.only(bottom: 8),
@@ -1014,6 +1172,46 @@ class _GuideListState extends State<_GuideList> {
           ),
         );
       },
+    );
+  }
+
+  Widget _plainRow(AppPalette palette, EpgProgram program, {required bool now}) {
+    final style = TextStyle(
+      color: now ? Colors.white : palette.muted,
+      fontSize: 14,
+      height: 1.3,
+      fontWeight: now ? FontWeight.w800 : FontWeight.w500,
+    );
+    final row = Padding(
+      key: now ? _nowKey : null,
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 56,
+            child: Text(
+              program.hasUsableTime ? _clock(program.start) : '--:--',
+              style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              program.title.isEmpty ? 'No title' : program.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (program.description.isEmpty) return row;
+    return Tooltip(
+      message: program.description,
+      waitDuration: const Duration(milliseconds: 600),
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: row,
     );
   }
 

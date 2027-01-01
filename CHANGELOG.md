@@ -1,5 +1,23 @@
 # Release notes
 
+## Unreleased
+
+### New
+
+- **A new look.** On Windows a side menu replaces the grid of tiles, and Home opens on
+  what you were watching, your channels with what is on now, and the newest films and
+  series. The phone's Home matches it.
+- **Live TV on Windows** is a wall of channel cards with the programme on now, beside
+  the chosen channel's preview and schedule. On channels with catch-up, **Start over**
+  plays the current programme from its beginning.
+- **Resume** and **From the start** on Home play a film without opening its page first.
+- A new theme, **Plum**, is the default. If you had picked a theme yourself it is kept;
+  change it under Settings.
+
+### Changed
+
+- Home no longer shows films and series from categories hidden behind the PIN.
+
 ## 1.0.6
 
 Updating from 1.0.4 brings everything listed under 1.0.5 as well, so read its "Before

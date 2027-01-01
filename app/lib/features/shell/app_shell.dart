@@ -74,13 +74,10 @@ class _ShellBar extends StatelessWidget {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.panel,
-        border: Border(top: BorderSide(color: AppColors.divider)),
-      ),
+      color: palette.surface,
       padding: EdgeInsets.only(bottom: safeBottom),
       child: SizedBox(
-        height: 54,
+        height: 60,
         child: Row(
           children: [
             for (var i = 0; i < _items.length; i++)
@@ -92,17 +89,17 @@ class _ShellBar extends StatelessWidget {
                     children: [
                       Icon(
                         _items[i].$1,
-                        size: 20,
-                        color: i == index ? palette.accent : AppColors.textMuted,
+                        size: 22,
+                        color: i == index ? Colors.white : palette.muted,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         _items[i].$2,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: i == index ? FontWeight.w600 : FontWeight.w400,
-                          color: i == index ? palette.accent : AppColors.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: i == index ? Colors.white : palette.muted,
                         ),
                       ),
                     ],

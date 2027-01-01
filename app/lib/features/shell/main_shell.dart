@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/platform/platform_window.dart';
 import '../../data/sources/playlist_source.dart';
 import '../content/content_browser.dart';
-import '../desktop_home_screen.dart';
 import '../home_screen.dart';
 import '../live/live_screen.dart';
 import '../playlist/playlist_screen.dart';
@@ -11,6 +10,7 @@ import '../replay/replay_screen.dart';
 import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import 'app_shell.dart';
+import 'desktop_shell.dart';
 import 'more_menu.dart';
 
 /// The app's root once the splash hands over: four tabs and the More menu.
@@ -37,9 +37,8 @@ class MainShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The bottom-tab shell is a phone shape. The desktop keeps the tile home it
-    // has always had, with its title bar and pushed screens.
-    if (!PlatformWindow.isMobile) return const DesktopHomeScreen();
+    // The bottom-tab shell is a phone shape; a window has room for a side menu.
+    if (!PlatformWindow.isMobile) return const DesktopShell();
 
     return AppShell(
       builders: [

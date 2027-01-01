@@ -103,7 +103,12 @@ class SortDropdown extends StatelessWidget {
           dropdownColor: palette.panelAlt,
           iconEnabledColor: AppColors.textMuted,
           isDense: true,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 12.5),
+          // A dropdown takes this style as it is, without the theme's under it.
+          style: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            color: AppColors.textPrimary,
+            fontSize: 12.5,
+          ),
           items: [
             for (final entry in options.entries)
               DropdownMenuItem(value: entry.key, child: Text(entry.value)),

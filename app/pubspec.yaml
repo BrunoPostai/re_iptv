@@ -51,3 +51,19 @@ flutter:
     - assets/config/
     - assets/branding/
     - assets/languages/
+    - assets/fonts/RedHatDisplay-OFL.txt
+  fonts:
+    - family: Red Hat Display
+      fonts:
+        - asset: assets/fonts/RedHatDisplay-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/RedHatDisplay-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/RedHatDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/RedHatDisplay-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/RedHatDisplay-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/RedHatDisplay-Black.ttf
+          weight: 900

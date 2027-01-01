@@ -343,13 +343,15 @@ class SettingsScreen extends StatelessWidget {
                           height: 84,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
-                            child: Image.asset(
-                              theme.background,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => ColoredBox(
-                                color: Color(theme.accent).withValues(alpha: 0.35),
-                              ),
-                            ),
+                            child: theme.background.isEmpty
+                                ? _FlatThemeSwatch(theme: theme)
+                                : Image.asset(
+                                    theme.background,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => ColoredBox(
+                                      color: Color(theme.accent).withValues(alpha: 0.35),
+                                    ),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -837,6 +839,31 @@ class _SettingsRow extends StatelessWidget {
             const SizedBox(width: 6),
             const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The picker's picture of a theme that has none: its floor, and its accent.
+class _FlatThemeSwatch extends StatelessWidget {
+  const _FlatThemeSwatch({required this.theme});
+
+  final ThemeSpec theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.from(theme);
+    return ColoredBox(
+      color: palette.ground,
+      child: Center(
+        child: Container(
+          width: 56,
+          height: 6,
+          decoration: BoxDecoration(
+            color: palette.accent,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
       ),
     );

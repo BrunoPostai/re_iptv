@@ -56,7 +56,8 @@ To swap engines, keep the same event/state surface and replace the internals —
 
 1. Add a flag to `FeatureFlags` (and to `app_config.json`).
 2. Create `lib/features/<area>/<area>_screen.dart`.
-3. Add a `NavTile` entry in `lib/features/home_screen.dart`.
+3. Add it to the side menu in `lib/features/shell/desktop_shell.dart`, and to the
+   phone's More menu in `lib/features/shell/more_menu.dart`.
 
 ## 4. A new language
 

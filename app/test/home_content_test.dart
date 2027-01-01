@@ -51,20 +51,75 @@ void main() {
     ));
 
     expect(find.text('A Voz de Deus'), findsWidgets);
-    expect(find.text('42%'), findsOneWidget);
+    expect(find.text('58 min left'), findsOneWidget);
     expect(find.text('Movies'), findsOneWidget);
-    expect(find.text('Series'), findsOneWidget);
-    expect(find.text('The Chosen'), findsOneWidget);
-
+    await tester.ensureVisible(find.text('Hot Wheels'));
+    await tester.pump();
     await tester.tap(find.text('Hot Wheels'));
     expect(openedMovie, isTrue);
+
+    await tester.scrollUntilVisible(
+      find.text('The Chosen'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Series'), findsOneWidget);
   });
 
   testWidgets('without progress the hero is the first film', (tester) async {
     await tester.pumpWidget(host(movies: const [movie, otherMovie]));
 
     expect(find.text('A Voz de Deus'), findsOneWidget);
-    expect(find.text('Continue'), findsNothing);
-    expect(find.text('Watch'), findsOneWidget);
+    expect(find.text('Resume'), findsNothing);
+    expect(find.text('See details'), findsOneWidget);
+  });
+
+  testWidgets('a film in the hero resumes, or opens its page', (tester) async {
+    final played = <bool>[];
+    WatchProgress? opened;
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(size: Size(1280, 760)),
+        child: Scaffold(
+          body: HomeContent(
+            progress: [progress],
+            movies: const [movie],
+            series: const [],
+            onPlay: ({required resume}) => played.add(resume),
+            onProgress: (item) => opened = item,
+            onMovie: (_) {},
+            onSeries: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Resume'));
+    await tester.tap(find.text('From the start'));
+    expect(played, [true, false]);
+    await tester.tap(find.text('Details'));
+    expect(opened, progress);
+  });
+
+  testWidgets('the largest text size still fits', (tester) async {
+    for (final size in const [Size(411, 911), Size(1280, 760)]) {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: size, textScaler: const TextScaler.linear(2)),
+          child: Scaffold(
+            body: HomeContent(
+              progress: [progress],
+              movies: const [movie, otherMovie],
+              series: const [series],
+              plot: 'A long line about the film. ' * 8,
+              onPlay: ({required resume}) {},
+              onProgress: (_) {},
+              onMovie: (_) {},
+              onSeries: (_) {},
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
   });
 }

@@ -52,9 +52,18 @@
     "min_height": 600,
     "title_bar_style": "custom"
   },
-  "default_theme": "main",
+  "default_theme": "shelves",
   "default_language": "en",
   "themes": [
+    {
+      "id": "shelves",
+      "name": "Plum",
+      "background": "",
+      "accent": "#EF6F92",
+      "dark": true,
+      "logo": "assets/branding/logo_main.png",
+      "logo_small": "assets/branding/logo_main_small.png"
+    },
     {
       "id": "main",
       "name": "Background Main",

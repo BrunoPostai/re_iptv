@@ -3,6 +3,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../core/platform/platform_window.dart';
 import '../core/theme/app_theme.dart';
+import 'shell_scope.dart';
 
 /// Window title bar (drag, minimise, maximise, close).
 ///
@@ -72,6 +73,9 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
     // and keeps its own content clear of it.
     final topInset = PlatformWindow.isMobile ? MediaQuery.paddingOf(context).top : 0.0;
     final palette = context.palette;
+    // Beside the desktop's side menu the bar is only the window's top edge: the
+    // menu already carries the logo and is the way to every other screen.
+    final inShell = ShellScope.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onPanStart: (_) => PlatformWindow.startDragging(),
@@ -79,14 +83,17 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
       child: Container(
         height: 38 + topInset,
         padding: EdgeInsets.only(top: topInset),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [palette.panel, palette.panelAlt],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-          border: const Border(bottom: BorderSide(color: AppColors.divider)),
-        ),
+        // A tab of the phone's shell runs up under its bar in the same way.
+        decoration: inShell || widget.onMenu != null
+            ? null
+            : BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [palette.panel, palette.panelAlt],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                border: const Border(bottom: BorderSide(color: AppColors.divider)),
+              ),
         child: Row(
           children: [
             const SizedBox(width: 8),
@@ -96,13 +103,13 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
                 onTap: () => widget.onMenu?.call(),
                 tooltip: 'More',
               )
-            else if (widget.onBack != null)
+            else if (widget.onBack != null && !inShell)
               _BarButton(
                 icon: Icons.arrow_back_ios_new,
                 onTap: () => widget.onBack?.call(),
                 tooltip: 'Back',
               ),
-            if (widget.logo != null && widget.logo!.isNotEmpty) ...[
+            if (!inShell && widget.logo != null && widget.logo!.isNotEmpty) ...[
               const SizedBox(width: 4),
               Image.asset(
                 widget.logo!,
@@ -113,7 +120,7 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                widget.title ?? '',
+                inShell ? '' : (widget.title ?? ''),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.textPrimary,

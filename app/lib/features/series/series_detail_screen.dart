@@ -434,6 +434,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                             dropdownColor: palette.panelAlt,
                             isDense: true,
                             style: const TextStyle(
+                              fontFamily: AppTheme.fontFamily,
                               color: AppColors.textPrimary,
                               fontSize: 12.5,
                             ),

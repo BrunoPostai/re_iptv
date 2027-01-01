@@ -18,6 +18,7 @@ full notice file is generated into every build.
 | `media_kit`, `media_kit_video`, `media_kit_libs_*` | MIT | The Dart and platform plugin code. |
 | libmpv, and the FFmpeg it links | LGPL-2.1-or-later as distributed by media_kit | See below — this is the only component with obligations that survive compilation. |
 | Material Icons font | Apache-2.0 | |
+| Red Hat Display font | SIL OFL 1.1 | Static weights cut from the variable font. Its licence ships beside it, in `app/assets/fonts/RedHatDisplay-OFL.txt`. |
 | Cupertino Icons | MIT | |
 | `font_awesome_flutter` | MIT | The Font Awesome fonts themselves are SIL OFL 1.1 and the icons CC BY 4.0, as their package states. |
 | Remaining Dart packages | MIT or Apache-2.0 | Per package; nothing here is copyleft. |

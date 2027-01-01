@@ -1,5 +1,24 @@
 # Design tokens
 
+## The shelves layout
+
+Home, Live TV and the desktop's side menu are drawn from four colours that
+`AppPalette` derives from the theme's accent, so every theme has them:
+
+| Getter | In the Plum theme | Used for |
+|---|---|---|
+| `ground` | near-black plum | the page, and lettering on a white button |
+| `surface` | one step up | channel cards, chips, the phone's tab bar |
+| `surfaceRaised` | two steps up | secondary buttons, hover, the chosen menu entry |
+| `muted` | grey-lilac | secondary lettering |
+
+White marks the one thing to press and the one thing chosen; the accent is kept for
+progress. A channel card's band takes one of nine fixed colours by the channel's place
+in the list (`ChannelCard.colorOf`). A theme with an empty `background` has no picture
+and is painted in `ground`.
+
+The rest of this page describes the original look, which the other screens still use.
+
 The look of the original is simple enough to describe completely, which is why it
 could be reproduced without copying any asset: a dark photographic backdrop, a
 small gold/orange/blue palette, and cards with a 1 px translucent border.
@@ -11,7 +30,7 @@ Declared in `app/lib/core/theme/app_theme.dart` as `AppColors`.
 | Token | Value | Used for |
 |---|---|---|
 | `gold` | `#E0A83C` | screen headings, active borders, "LIVE"/status accents, card labels |
-| `orange` | `#F5821F` | home tile labels (the default `NavTile` accent) |
+| `orange` | `#F5821F` | the brighter accent of the original |
 | `blue` | `#2C6FBB` | primary buttons, selected sidebar rows |
 | `blueDark` | `#1B4C86` | gradient end for tiles |
 | `blueTile` | `#1F5FA8` | gradient start for tiles |
@@ -35,7 +54,8 @@ Gradients used in more than one place:
 
 ## Type
 
-* Family: Segoe UI (Windows default; keeps the app feeling native).
+* Family: Red Hat Display, bundled in `app/assets/fonts` so that every device draws
+  the same letters. Weights 400 to 900; screen names are 900, section names 800.
 * Scale: `20` screen heading (w700, 0.6 letter-spacing), `15` detail titles,
   `13.5` playlist/card titles, `12.5` body/rows, `11.5` captions, `10.5` footer.
 * Section labels are uppercase `11 px` w700 with `1.0` letter-spacing in gold —
