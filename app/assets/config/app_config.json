@@ -61,8 +61,8 @@
       "background": "",
       "accent": "#EF6F92",
       "dark": true,
-      "logo": "assets/branding/logo_main.png",
-      "logo_small": "assets/branding/logo_main_small.png"
+      "logo": "assets/branding/logo.png",
+      "logo_small": "assets/branding/logo_small.png"
     },
     {
       "id": "main",

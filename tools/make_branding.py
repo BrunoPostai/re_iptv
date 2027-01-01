@@ -1,7 +1,7 @@
 """Generates the neutral placeholder artwork used by the player.
 
-These assets are intentionally generic (an abstract play mark plus a stylised
-dotted world map) so that the repository does not ship anybody else's artwork.
+These assets are intentionally generic (an R with a play mark in its bowl, plus a
+stylised dotted world map) so that the repository does not ship anybody else's artwork.
 Replace the files in `app/assets/branding/` with your own — or point
 `app_config.json` at absolute file paths — to personalise the build.
 
@@ -14,18 +14,24 @@ from __future__ import annotations
 import math
 import os
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "assets", "branding")
 
-# Wordmark drawn under the play mark. Placeholder art only — change it, or
-# replace the images entirely, to brand a build.
-WORDMARK = "REIPTV"
+# The mark's two colours: the Plum theme's accent, and the plum it sits on.
+PLATE = (239, 111, 146)
+MARK = (43, 29, 54)
 
-GOLD = (224, 168, 60)
-BLUE = (44, 111, 187)
-DEEP = (7, 16, 28)
+# The same mark for the other themes, as (plate, mark).
+THEME_LOGOS = {
+    "main": ((44, 111, 187), (255, 255, 255)),
+    "honor": ((224, 168, 60), (36, 26, 8)),
+    "black": ((16, 22, 32), (110, 160, 214)),
+}
+
+# Pillow draws shapes without antialiasing, so they are drawn large and reduced.
+SUPERSAMPLE = 8
 
 # Rough landmass ellipses (cx, cy, rx, ry) in normalised 2:1 map space.
 LAND = [
@@ -41,17 +47,6 @@ LAND = [
     (0.79, 0.47, 0.045, 0.05),
     (0.845, 0.72, 0.055, 0.055),
 ]
-
-
-def _font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    for name in ("seguisb.ttf" if bold else "segoeui.ttf", "arialbd.ttf", "arial.ttf"):
-        path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", name)
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
 
 
 def _lerp(a, b, t):
@@ -134,61 +129,86 @@ def make_background(path, inner, outer, dots, spacing=15, alpha=110, dot_colour=
     print("wrote", path)
 
 
-def play_triangle(size, wordmark=True):
-    """Corners of the play mark for a square plate of [size] pixels.
+def mark_scale(size):
+    """How much to enlarge the mark on a plate of [size] pixels.
 
-    Without a word mark underneath there is nothing to balance against, so it
-    sits in the middle and grows into the space.
+    In the taskbar the margin that looks right on a large icon costs pixels the
+    letter needs, so the mark grows into it.
     """
-    cx = size / 2.0
-    cy = size * (0.47 if wordmark else 0.52)
-    tri = size * (0.20 if wordmark else 0.26)
-    return [(cx - tri * 0.75, cy - tri), (cx - tri * 0.75, cy + tri), (cx + tri * 0.95, cy)]
+    if size <= 24:
+        return 1.38
+    return 1.25 if size <= 48 else 1.12
 
 
-def make_logo(path, size, full_bleed=False, wordmark=True, play=True):
-    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    pad = 0 if full_bleed else int(size * 0.06)
-    radius = 0 if full_bleed else int(size * 0.22)
-
-    # Rounded plate with a diagonal gradient. A full-bleed plate has square
-    # corners and no rim: an app icon is masked by the OS, and a rounded plate
-    # inside a rounded mask would leave the canvas showing at the corners.
-    plate = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    pdraw = ImageDraw.Draw(plate)
-    pdraw.rounded_rectangle(
-        [pad, pad, size - pad, size - pad],
-        radius=radius,
-        fill=BLUE + (255,),
-        outline=None if full_bleed else GOLD + (255,),
-        width=0 if full_bleed else max(2, int(size * 0.014)),
-    )
-    grad = Image.new("L", (size, size), 0)
-    gdraw = ImageDraw.Draw(grad)
-    for i in range(size):
-        gdraw.line([(i, 0), (i, size)], fill=int(150 * (1 - i / size)))
-    plate = Image.composite(Image.new("RGBA", (size, size), (0, 0, 0, 150)), plate, grad)
-    image = Image.alpha_composite(image, plate)
-    draw = ImageDraw.Draw(image)
-
-    if play:
-        draw.polygon(play_triangle(size, wordmark), fill=(255, 255, 255, 255))
-
-    # Word mark. It is legible down to about 32 px; below that it is three gold
-    # smudges, so the Windows icon set drops it and keeps the play mark.
-    if wordmark:
-        text = WORDMARK
-        font = _font(int(size * 0.15))
-        bbox = draw.textbbox((0, 0), text, font=font)
-        tw = bbox[2] - bbox[0]
-        draw.text(
-            ((size - tw) / 2.0, size * 0.74),
-            text,
-            font=font,
-            fill=GOLD + (255,),
+def _rounded_polygon(draw, points, radius, fill):
+    """A polygon whose corners are rounded outwards by [radius] pixels."""
+    draw.polygon(points, fill=fill)
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        nx, ny = (y1 - y0) / length * radius, (x0 - x1) / length * radius
+        draw.polygon(
+            [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)],
+            fill=fill,
         )
-    image.save(path, "PNG")
+        draw.ellipse([x0 - radius, y0 - radius, x0 + radius, y0 + radius], fill=fill)
+
+
+def mark_mask(size, scale=1.0):
+    """The mark as an antialiased mask: an R whose bowl is a play button.
+
+    The play button is a hole rather than a second colour, so the one shape also
+    serves as the themed icon of Android 13 and later.
+    """
+    big = size * SUPERSAMPLE
+    mask = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(mask)
+
+    def at(x, y):
+        # The letter spans 0.290-0.745 by 0.240-0.770; centre it on the plate.
+        return (
+            (0.5 + (x - 0.5175) * scale) * big,
+            (0.5 + (y - 0.505) * scale) * big,
+        )
+
+    def block(x0, y0, x1, y1, radius):
+        draw.rounded_rectangle([at(x0, y0), at(x1, y1)], radius=radius * scale * big, fill=255)
+
+    block(0.29, 0.24, 0.72, 0.60, 0.18)  # bowl
+    block(0.29, 0.24, 0.50, 0.60, 0.045)  # its square left side
+    block(0.29, 0.24, 0.43, 0.77, 0.045)  # stem
+    draw.polygon([at(0.47, 0.56), at(0.625, 0.56), at(0.745, 0.77), at(0.585, 0.77)], fill=255)
+    _rounded_polygon(
+        draw,
+        [at(0.465, 0.353), at(0.465, 0.487), at(0.580, 0.420)],
+        0.022 * scale * big,
+        0,
+    )
+    return mask.resize((size, size), Image.LANCZOS)
+
+
+def plate_mask(size, pad=0.0, radius=0.22):
+    """A rounded square, antialiased. [pad] and [radius] are fractions of [size]."""
+    big = size * SUPERSAMPLE
+    mask = Image.new("L", (big, big), 0)
+    inset = pad * big
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [inset, inset, big - 1 - inset, big - 1 - inset], radius=radius * big, fill=255
+    )
+    return mask.resize((size, size), Image.LANCZOS)
+
+
+def draw_icon(size, plate=PLATE, mark=MARK):
+    """The mark on a full-bleed square plate, without transparency."""
+    image = Image.new("RGB", (size, size), plate)
+    image.paste(mark, (0, 0), mark_mask(size, mark_scale(size)))
+    return image
+
+
+def make_logo(path, size, plate=PLATE, mark=MARK):
+    """The logo shown inside the app: the icon with rounded corners."""
+    image = draw_icon(size, plate, mark).convert("RGBA")
+    image.putalpha(plate_mask(size))
+    image.save(path, "PNG", optimize=True)
     print("wrote", path)
 
 
@@ -222,6 +242,9 @@ def main():
 
     make_logo(os.path.join(OUT, "logo.png"), 512)
     make_logo(os.path.join(OUT, "logo_small.png"), 128)
+    for theme, colours in THEME_LOGOS.items():
+        make_logo(os.path.join(OUT, f"logo_{theme}.png"), 512, *colours)
+        make_logo(os.path.join(OUT, f"logo_{theme}_small.png"), 128, *colours)
 
 
 if __name__ == "__main__":

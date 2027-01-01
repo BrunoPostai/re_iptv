@@ -40,7 +40,7 @@ copy to family, needs nothing from you.
 
 ## Names and marks
 
-"REIPTV" and the play mark are placeholders for this repository's own branding
+"REIPTV" and the R logo are placeholders for this repository's own branding
 system, described in [`docs/PERSONALIZING.md`](docs/PERSONALIZING.md). No
 third-party product name, logo or artwork is included, and nothing here is
 affiliated with or endorsed by any IPTV service or client vendor.

@@ -188,8 +188,9 @@ python tools/make_branding.py
 ```
 
 Edit the colours/landmass list at the top of the script, or replace the files in
-`assets/branding/` outright. `WORDMARK` in the same script sets the text drawn
-under the play mark.
+`assets/branding/` outright. `PLATE` and `MARK` in the same script are the logo's two
+colours. Run `python tools/make_app_icons.py` afterwards to redraw the Windows, Android
+and iOS icons to match.
 
 ## Renaming the application itself
 

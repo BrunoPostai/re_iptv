@@ -1,23 +1,17 @@
 """Renders the platform icon sets from the branding mark.
 
-Two things stop the mark from being used as-is. It is a rounded plate drawn for
-use *inside* the app, on top of the app's own background: an app icon is masked
-by the OS, so a rounded plate ends up with the canvas showing at the corners and
-drawn twice. And its word mark is only legible down to about 32 px, below which
-it is three gold smudges in the taskbar.
-
-So the plate is drawn full bleed - square corners, no rim - and the OS does the
-rounding, while the Windows icon drops the word mark at its small sizes. iOS
-goes down only to 40 px across the catalogue and keeps it everywhere.
+The mark is drawn on a full-bleed square plate, because iOS and Android mask an
+icon to their own shape: a rounded plate inside a rounded mask shows the canvas
+at the corners and rounds twice. Windows does not mask, so its icon is rounded
+here, and each of its sizes is drawn separately with the mark larger in the
+small ones.
 
 Icons are flattened to RGB for iOS because the App Store rejects an alpha
 channel.
 
 Android 8 and later gets an adaptive icon: a background and a foreground that the
-launcher masks to its own shape and may slide against each other. It carries the
-play mark alone, because the launcher writes the app's name underneath and a
-circular mask leaves no room for a word mark. Older versions draw a bitmap as it
-is, so theirs has its corners rounded here.
+launcher masks to its own shape and may slide against each other. Older versions
+draw a bitmap as it is, so theirs has its corners rounded here.
 
 Usage:
     python tools/make_app_icons.py
@@ -31,11 +25,17 @@ import os
 import struct
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from make_branding import make_logo, play_triangle  # noqa: E402  (path set up above)
+from make_branding import (  # noqa: E402  (path set up above)
+    MARK,
+    PLATE,
+    draw_icon,
+    mark_mask,
+    plate_mask,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPICON = os.path.join(
@@ -49,7 +49,6 @@ MASTER = 1024
 # Windows asks for these from the shell, the taskbar and Explorer's own zoom
 # levels; 256 is the largest an .ico can describe.
 WINDOWS_SIZES = (256, 128, 64, 48, 40, 32, 24, 20, 16)
-WINDOWS_WORDMARK_FROM = 48
 
 ANDROID_RES = os.path.join(ROOT, "app", "android", "app", "src", "main", "res")
 ANDROID_DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
@@ -58,19 +57,16 @@ ANDROID_DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi":
 ANDROID_LEGACY = 48
 ANDROID_LAYER = 108
 ANDROID_VISIBLE = 72
-# Pillow draws shapes without antialiasing, so they are drawn large and reduced.
-SUPERSAMPLE = 4
+# How much of the visible part the mark fills, next to its size on the plate. Any
+# larger and a round launcher mask comes close to the foot of the letter.
+ANDROID_MARK_SCALE = 1.1
 
 
-def render(size, wordmark=True, play=True):
-    """One square icon, drawn rather than resampled, so edges stay crisp."""
-    master_path = os.path.join(APPICON, f".{size}-{int(wordmark)}.png")
-    make_logo(master_path, size, full_bleed=True, wordmark=wordmark, play=play)
-    with Image.open(master_path) as image:
-        image.load()
-        rendered = image.convert("RGB")
-    os.remove(master_path)
-    return rendered
+def rounded_icon(size):
+    """The whole icon with rounded corners, for platforms that do not mask."""
+    image = draw_icon(size).convert("RGBA")
+    image.putalpha(plate_mask(size))
+    return image
 
 
 def catalogue_images():
@@ -83,7 +79,7 @@ def catalogue_images():
 
 
 def write_ios_icons():
-    master = render(MASTER)
+    master = draw_icon(MASTER)
     written = 0
     for filename, pixels in catalogue_images():
         icon = master if pixels == MASTER else master.resize((pixels, pixels), Image.LANCZOS)
@@ -106,7 +102,7 @@ def write_windows_ico():
     Pillow's BMP encoding for the small sizes, as Explorer expects.
     """
     blobs = [
-        _single_size_ico(render(size, wordmark=size >= WINDOWS_WORDMARK_FROM), size)
+        _single_size_ico(rounded_icon(size), size)
         for size in WINDOWS_SIZES
     ]
 
@@ -127,38 +123,11 @@ def write_windows_ico():
         handle.write(header + entries + payload)
 
 
-def _android_background(layer, visible):
-    """The plate's gradient across the visible part, its edge colours beyond."""
-    plate = render(visible, wordmark=False, play=False)
-    margin = (layer - visible) // 2
-    row = Image.new("RGB", (layer, 1), plate.getpixel((0, 0)))
-    row.paste(plate.getpixel((visible - 1, 0)), (margin + visible, 0, layer, 1))
-    row.paste(plate.crop((0, 0, visible, 1)), (margin, 0))
-    return row.resize((layer, layer), Image.NEAREST)
-
-
 def _android_foreground(layer, visible):
-    """The play mark alone, white on transparent."""
-    big = layer * SUPERSAMPLE
-    margin = (layer - visible) / 2 * SUPERSAMPLE
-    mask = Image.new("L", (big, big), 0)
-    points = play_triangle(visible * SUPERSAMPLE, wordmark=False)
-    ImageDraw.Draw(mask).polygon([(x + margin, y + margin) for x, y in points], fill=255)
-    image = Image.new("RGBA", (layer, layer), (255, 255, 255, 0))
-    image.putalpha(mask.resize((layer, layer), Image.LANCZOS))
+    """The mark alone on transparent, centred in the part the launcher shows."""
+    image = Image.new("RGBA", (layer, layer), MARK + (0,))
+    image.putalpha(mark_mask(layer, ANDROID_MARK_SCALE * visible / layer))
     return image
-
-
-def _android_legacy(size):
-    """The whole icon with rounded corners, for launchers that do not mask."""
-    big = size * SUPERSAMPLE
-    mask = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=255
-    )
-    image = render(big, wordmark=False).convert("RGBA")
-    image.putalpha(mask)
-    return image.resize((size, size), Image.LANCZOS)
 
 
 def write_android_icons():
@@ -166,8 +135,8 @@ def write_android_icons():
         folder = os.path.join(ANDROID_RES, f"mipmap-{density}")
         layer, visible = int(ANDROID_LAYER * scale), int(ANDROID_VISIBLE * scale)
         for name, image in (
-            ("ic_launcher", _android_legacy(int(ANDROID_LEGACY * scale))),
-            ("ic_launcher_background", _android_background(layer, visible)),
+            ("ic_launcher", rounded_icon(int(ANDROID_LEGACY * scale))),
+            ("ic_launcher_background", Image.new("RGB", (layer, layer), PLATE)),
             ("ic_launcher_foreground", _android_foreground(layer, visible)),
         ):
             image.save(os.path.join(folder, f"{name}.png"), "PNG", optimize=True)

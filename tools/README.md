@@ -18,9 +18,10 @@ reproducible and the placeholder assets regenerable.
 
 Requires Pillow (`pip install pillow`). The generator is deliberately crude: a
 radial gradient, a dot lattice masked by elliptical landmasses, a vignette, and a
-rounded play-mark logo drawn with primitives. That keeps the repository free of
+logo drawn with primitives (an R whose bowl holds a play button). That keeps the repository free of
 anyone else's artwork while preserving the app's visual identity (dark backdrop,
-dotted world map, gold accent).
+dotted world map). `PLATE` and `MARK` are
+the logo's two colours, and `THEME_LOGOS` holds its colours in the other themes.
 
 Edit the constants at the top of the file for different colours, or point
 `app_config.json` at your own images / `assets/branding/local/` instead.
@@ -39,16 +40,16 @@ the corners and rounds twice. iOS icons are flattened to RGB, since the App Stor
 rejects an alpha channel.
 
 The Windows icon is assembled from nine separately drawn sizes rather than one
-image shrunk, and drops the word mark below 48 px, where it is three gold smudges
-in the taskbar and the play triangle carries the mark on its own.
+image shrunk, with its corners rounded and the mark larger in the small sizes, where
+the margin costs pixels the letter needs.
 
 The Android icon is adaptive: separate background and foreground layers, joined by
 the hand-written `mipmap-anydpi-v26/ic_launcher.xml`, which the launcher masks to its
-own shape. It has the play mark without the word mark. `ic_launcher.png` is the
-fallback for Android 7 and older, with its corners already rounded.
+own shape. `ic_launcher.png` is the fallback for Android 7 and older, with its corners
+already rounded.
 
-Run it again after changing the branding mark, on Windows: the word mark is drawn with
-Segoe UI, and elsewhere the iOS and Windows icons come out in another font.
+Run both scripts again after changing the mark. They need no fonts, so any system gives
+the same images.
 
 ## `build_windows_installer.ps1` and `windows_installer.iss`
 

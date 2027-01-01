@@ -13,6 +13,8 @@
 - **Resume** and **From the start** on Home play a film without opening its page first.
 - A new theme, **Plum**, is the default. If you had picked a theme yourself it is kept;
   change it under Settings.
+- **A new app icon** on Windows and Android: an R with a play button in it. Each theme
+  shows it in its own colours.
 
 ### Changed
 
