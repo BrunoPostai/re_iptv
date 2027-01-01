@@ -30,6 +30,7 @@ void main() {
     dir = await Directory.systemTemp.createTemp('re_iptv_content');
     Hive.init(dir.path);
     storage = AppStorage();
+    storage.settings = await Hive.openBox<dynamic>(HiveBoxes.settings);
     content = ContentRepository(storage, PlaylistRepository(storage, AppConfig.fromJson(const {})));
     box = await boxFor(playlist.id);
   });

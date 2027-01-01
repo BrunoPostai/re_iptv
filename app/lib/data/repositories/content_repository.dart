@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:developer' show log;
 
 import 'package:hive/hive.dart';
 
@@ -70,7 +71,8 @@ class ContentRepository {
     final cached = catalogue.channels;
     if (cached != null) return cached;
     final box = await _box(playlist);
-    return catalogue.channels = UnmodifiableListView(await _storage.channels(box));
+    final (loaded, _) = await (_storage.channels(box), _ensureAddresses(playlist)).wait;
+    return catalogue.channels = UnmodifiableListView(loaded);
   }
 
   Future<List<Movie>> movies(Playlist playlist) async {
@@ -78,7 +80,8 @@ class ContentRepository {
     final cached = catalogue.movies;
     if (cached != null) return cached;
     final box = await _box(playlist);
-    return catalogue.movies = UnmodifiableListView(await _storage.movies(box));
+    final (loaded, _) = await (_storage.movies(box), _ensureAddresses(playlist)).wait;
+    return catalogue.movies = UnmodifiableListView(loaded);
   }
 
   Future<List<Series>> series(Playlist playlist) async {
@@ -86,7 +89,8 @@ class ContentRepository {
     final cached = catalogue.series;
     if (cached != null) return cached;
     final box = await _box(playlist);
-    return catalogue.series = UnmodifiableListView(await _storage.series(box));
+    final (loaded, _) = await (_storage.series(box), _ensureAddresses(playlist)).wait;
+    return catalogue.series = UnmodifiableListView(loaded);
   }
 
   final StreamController<String> _updates = StreamController.broadcast();
@@ -104,9 +108,6 @@ class ContentRepository {
   /// Whether the saved catalogue of [playlist] has to be downloaded again before
   /// it can be relied on: there is none, or it is older than [catalogueMaxAge].
   Future<bool> needsSync(Playlist playlist) async {
-    // The stream addresses of an M3U playlist are only in the file itself, which
-    // is not saved: without downloading it, nothing in the catalogue would play.
-    if (playlist.type != PlaylistType.xc) return true;
     final box = await _box(playlist);
     // An empty list is as likely to be a panel having a bad day as a playlist with
     // nothing in it, so an entirely empty catalogue is asked for again.
@@ -118,7 +119,38 @@ class ContentRepository {
     final age = DateTime.now().difference(updatedAt);
     // Negative when the clock has been put back since, which says nothing of how
     // old the catalogue is.
-    return age.isNegative || age >= catalogueMaxAge;
+    if (age.isNegative || age >= catalogueMaxAge) return true;
+    return !await _ensureAddresses(playlist);
+  }
+
+  /// Saved addresses being opened, by the source they are for.
+  final Map<M3uSource, Future<bool>> _restores = {};
+
+  /// Makes sure that what is in the saved catalogue of [playlist] can be played.
+  ///
+  /// The stream addresses of an M3U playlist are only in its file, so they are saved
+  /// next to the catalogue and handed to the source here. False when there are none
+  /// to be had, and the file has to be downloaded.
+  Future<bool> _ensureAddresses(Playlist playlist) async {
+    if (playlist.type == PlaylistType.xc) return true;
+    final source = _playlists.sourceFor(playlist);
+    if (source is! M3uSource) return false;
+    if (source.isLoaded) return true;
+    return _restores[source] ??= _restoreAddresses(playlist, source).whenComplete(() {
+      // In a block: a future returned from here would be waited for, and it is this one.
+      _restores.remove(source);
+    });
+  }
+
+  Future<bool> _restoreAddresses(Playlist playlist, M3uSource source) async {
+    final saved = await _storage.addresses(await _box(playlist));
+    if (saved == null) return source.isLoaded;
+    try {
+      source.restore(saved);
+    } catch (error) {
+      log('The saved addresses could not be used (${error.runtimeType})');
+    }
+    return source.isLoaded;
   }
 
   /// Downloads under way, by playlist id.
@@ -188,6 +220,7 @@ class ContentRepository {
         movies: movieList,
         series: seriesList,
         updatedAt: now,
+        addresses: source is M3uSource ? source.toSaved() : null,
       );
       await _storage.writeSetting(StoreKeys.contentUpdateDate, now.toIso8601String());
     } finally {
@@ -201,6 +234,7 @@ class ContentRepository {
   Future<SeriesInfo> seriesInfo(Playlist playlist, int seriesId) async {
     final cached = await _cachedSeriesInfo(playlist, seriesId);
     if (cached != null) return cached;
+    await _ensureAddresses(playlist);
     final info = await _playlists.sourceFor(playlist).seriesInfo(seriesId);
     final box = await _box(playlist);
     await box.put('series-info-$seriesId', json.encode({

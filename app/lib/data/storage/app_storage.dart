@@ -325,6 +325,10 @@ class AppStorage {
   ///
   /// Encoded in a background isolate for the same reason it is decoded in one: the
   /// viewer may be browsing the saved catalogue meanwhile.
+  ///
+  /// [addresses] is what an M3U playlist is played by. It is only ever stored
+  /// encrypted: where that is not possible it is left out, and has to be downloaded
+  /// again at the next launch.
   Future<void> saveCatalogue(
     Box<dynamic> box, {
     required Map<ContentKindKey, List<Category>> categories,
@@ -332,14 +336,17 @@ class AppStorage {
     required List<Movie> movies,
     required List<Series> series,
     required DateTime updatedAt,
+    Map<String, dynamic>? addresses,
   }) async {
-    final entries = <String, String>{
+    final entries = <String, Object?>{
       for (final MapEntry(:key, :value) in categories.entries)
         key.storeKey: json.encode(value),
       ContentKeys.channels: await compute(_encodeList, channels),
       ContentKeys.movies: await compute(_encodeList, movies),
       ContentKeys.series: await compute(_encodeList, series),
       ContentKeys.updatedAt: updatedAt.toIso8601String(),
+      // Null replaces those of the catalogue before, which do not fit this one.
+      if (addresses != null) ContentKeys.addresses: await _codec.sealLarge(addresses),
     };
     await box.putAll(entries);
     // Hive appends, and by itself only tidies up after some sixty replaced
@@ -349,6 +356,13 @@ class AppStorage {
     } catch (error) {
       log('The catalogue file could not be compacted (${error.runtimeType})');
     }
+  }
+
+  /// The addresses given to [saveCatalogue], or null when there are none that this
+  /// device can open.
+  Future<Map<String, dynamic>?> addresses(Box<dynamic> box) async {
+    final opened = await _codec.openLarge(box.get(ContentKeys.addresses));
+    return opened is Map<String, dynamic> ? opened : null;
   }
 
   /// One channel's stored guide listings, or empty when none were kept.

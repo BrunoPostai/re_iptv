@@ -127,7 +127,7 @@ void main() {
     expect(await content.needsSync(playlist), isTrue);
   });
 
-  test('an M3U playlist is always downloaded, for its stream addresses', () async {
+  test('an M3U playlist without its stream addresses is downloaded', () async {
     await savedAgo(Duration.zero);
     final m3u = Playlist(id: playlist.id, name: 'M3U', url: playlist.url, type: PlaylistType.m3u);
     expect(await content.needsSync(m3u), isTrue);

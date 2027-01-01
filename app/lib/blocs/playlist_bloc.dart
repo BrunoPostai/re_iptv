@@ -234,6 +234,8 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
     emit(state.copyWith(syncing: false, clearError: true));
     try {
       _playlists.requireLogin(playlist);
+      // An M3U playlist has no account to ask about: that would download all of it.
+      if (playlist.type != PlaylistType.xc) return;
       final auth = await _playlists.sourceFor(playlist).authenticate();
       if (!current()) return;
       emit(state.copyWith(auth: auth, error: auth.rejection));
