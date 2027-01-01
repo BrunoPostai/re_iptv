@@ -130,7 +130,8 @@ Dialogs:
 * **Stream format** — `Default`, `HLS (m3u8)`, `MPEG-TS` with radio rows.
 * **Subtitle settings** — 10–60 pt slider with a live preview rendered at the
   chosen size.
-* **Parental control** — set/clear a 4–6 digit PIN.
+* **Parental control** — set/clear a 4–6 digit PIN. The recreation can also replace a
+  forgotten one, for whoever knows the login of every playlist.
 * **Hide … categories** — checkbox list per content kind.
 * **About** — disclaimer, no-sale notice, website.
 

@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
@@ -277,7 +278,7 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
       _emitFiltered(emit, loading: false);
     } catch (error) {
       if (generation != _loadGeneration) return;
-      emit(state.copyWith(loading: false, error: error.toString()));
+      emit(state.copyWith(loading: false, error: withoutAddresses(error)));
     }
   }
 
@@ -479,7 +480,7 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
       await _content.sync(playlist);
     } catch (error) {
       // What was saved is still there, so the lists stay as they are.
-      emit(state.copyWith(loading: false, error: error.toString()));
+      emit(state.copyWith(loading: false, error: withoutAddresses(error)));
     }
     // The new lists arrive as a [ContentCatalogueUpdated].
   }

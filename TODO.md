@@ -1318,7 +1318,7 @@ Found while reviewing the code, each reproduced by a test before it was fixed.
   catch-up now ask for it too (`unlockCategory`), and so do changing the PIN and the
   hide-category lists. A new PIN has to be four to six digits.
 
-A forgotten PIN has no reset: clearing the app's data is the way out.
+A forgotten PIN had no reset then; see §47.
 
 ---
 
@@ -1370,6 +1370,29 @@ off until a new one is set. iOS still stores plain text.
 **To check:** update an installed copy on Windows and on the phone without uninstalling.
 The playlists should play and the PIN should still be asked for, also after a second
 start.
+
+---
+
+## 47. A forgotten PIN can be replaced — `[~]`
+
+The only way out was clearing the app's data, which took the playlists with it. Every
+PIN prompt now has **Forgot PIN?**, which asks for the login of every playlist in the
+app, the password of an Xtream one and the full address of an M3U one, and then for a
+new PIN. The old one stays until the new one is saved.
+
+- **Every playlist, not any.** Adding one takes no PIN, so a child could add a made-up
+  playlist and then prove to know that one. A playlist whose login is not known has to be
+  removed first, and its content goes with it.
+- **An M3U address that is only a host does not count.** The playlist screen shows it.
+- **Refresh errors no longer show addresses.** They could quote the provider's, with the
+  account's password in it.
+
+Whoever knows the playlists' logins can reset the PIN. So can anyone who knows the public
+address of an M3U list, when that is the only playlist.
+
+**To check:** with a PIN set, open Settings → Parental Control → **Forgot PIN?** on
+Windows and on the phone. A wrong password is refused; the right one leads to a new PIN,
+with playlists and favourites still there.
 
 ---
 

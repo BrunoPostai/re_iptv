@@ -138,10 +138,10 @@ class AppStorage {
 
   /// The parental PIN, or empty when there is none.
   ///
-  /// Also empty when the stored one cannot be opened. There is no way to reset a
-  /// PIN, so asking for one nobody can check would lock the owner out for good;
-  /// and the key that is missing is the playlists' too, so there is nothing left
-  /// that could be played without the provider's login.
+  /// Also empty when the stored one cannot be opened. A forgotten PIN is
+  /// reset with the playlists' logins, and the key that is missing is theirs too, so
+  /// asking for a PIN nobody can check would lock the owner out for good. Nothing is
+  /// left that could be played without the provider's login either.
   String get pin => _pin ??= _storedPin();
 
   Future<void> savePin(String pin) {
