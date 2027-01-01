@@ -587,7 +587,7 @@ DateTime parseEpgTime(Object? timestamp, Object? text) {
 /// Progress record for "continue watching".
 class WatchProgress extends Equatable {
   final String id;
-  final String kind; // movie | episode | channel
+  final String kind; // movie | episode; see [isResumable]
   final String title;
   final String image;
   final Duration position;
@@ -611,6 +611,10 @@ class WatchProgress extends Equatable {
     this.episodeNum = 0,
     this.containerExtension = 'mp4',
   });
+
+  /// Whether there is a place to come back to. A live channel has none, though
+  /// its stream may report a length, and up to 1.0.6 that was saved as if it did.
+  bool get isResumable => kind == 'movie' || kind == 'episode';
 
   double get percent => duration.inMilliseconds == 0
       ? 0

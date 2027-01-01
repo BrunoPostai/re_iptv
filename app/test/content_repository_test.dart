@@ -154,6 +154,45 @@ void main() {
     expect((await content.continueWatching(playlist, ContentKind.series)).map((p) => p.id), ['3:9']);
   });
 
+  group('a live channel has no place to resume from', () {
+    // Some providers report a length for a live stream, so the player has a
+    // position to offer for it. Numbered like the film, on purpose.
+    final channel = WatchProgress(
+      id: '7',
+      kind: 'live',
+      title: 'A Channel',
+      position: const Duration(minutes: 59),
+      duration: const Duration(minutes: 60),
+      updatedAt: DateTime(2026, 1, 3),
+      parentId: 7,
+    );
+
+    test('so it is not saved, and a film of the same number keeps its own', () async {
+      await content.saveProgress(playlist, film(position: const Duration(minutes: 40)));
+      await content.saveProgress(playlist, channel);
+      await content.clearProgress(playlist, channel);
+
+      final films = await content.continueWatching(playlist, ContentKind.movie);
+      expect(films.single.kind, 'movie');
+      expect(films.single.position, const Duration(minutes: 40));
+    });
+
+    test('and one an older version saved is left out, then dropped', () async {
+      await storage.saveProgressList(box, ContentKeys.continueMovies, [channel]);
+      expect(await content.continueWatching(playlist, ContentKind.movie), isEmpty);
+
+      await content.saveProgress(playlist, film());
+      expect(box.get(ContentKeys.continueMovies), isNot(contains('A Channel')));
+    });
+
+    test('nor does a backup bring one back', () async {
+      await content.mergeViewerState(playlist, {
+        ContentKeys.continueMovies: [channel.toJson()],
+      });
+      expect(box.get(ContentKeys.continueMovies) ?? '', isNot(contains('A Channel')));
+    });
+  });
+
   test('a catalogue is read once and then served from memory', () async {
     await storage.saveChannels(box, const [Channel(streamId: 1, name: 'One')]);
 

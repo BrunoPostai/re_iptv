@@ -476,6 +476,7 @@ class ContentRepository {
       kind == 'episode' ? ContentKeys.continueSeries : ContentKeys.continueMovies;
 
   Future<void> saveProgress(Playlist playlist, WatchProgress progress) async {
+    if (!progress.isResumable) return;
     final box = await _box(playlist);
     final key = progressKey(progress.kind);
     final list = _storage.progressList(box, key).toList()
@@ -487,6 +488,7 @@ class ContentRepository {
   /// Drops one resume entry and leaves the rest of the list alone, so that an
   /// item watched to the end starts over instead of resuming on its last minute.
   Future<void> clearProgress(Playlist playlist, WatchProgress progress) async {
+    if (!progress.isResumable) return;
     final box = await _box(playlist);
     final key = progressKey(progress.kind);
     final list = _storage.progressList(box, key).toList()
@@ -545,6 +547,7 @@ class ContentRepository {
       final latest = {for (final e in _storage.progressList(box, key)) e.id: e};
       for (final raw in incoming.whereType<Map>()) {
         final entry = WatchProgress.fromJson(Map<String, dynamic>.from(raw));
+        if (!entry.isResumable) continue;
         final here = latest[entry.id];
         if (here == null || entry.updatedAt.isAfter(here.updatedAt)) latest[entry.id] = entry;
       }

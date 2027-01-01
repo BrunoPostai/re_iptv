@@ -409,6 +409,8 @@ class AppStorage {
   Future<void> saveIdList(Box<dynamic> box, String key, List<String> ids) =>
       box.put(key, ids.map((e) => '$e,').join());
 
+  /// The resume positions under [key], without the live channels that versions up
+  /// to 1.0.6 filed among the films. The next save drops those for good.
   List<WatchProgress> progressList(Box<dynamic> box, String key) {
     final raw = box.get(key);
     if (raw is! String || raw.isEmpty) return const [];
@@ -417,6 +419,7 @@ class AppStorage {
       return decoded
           .whereType<Map>()
           .map((e) => WatchProgress.fromJson(Map<String, dynamic>.from(e)))
+          .where((e) => e.isResumable)
           .toList();
     } catch (_) {
       return const [];

@@ -20,6 +20,11 @@
 
 - Home no longer shows films and series from categories hidden behind the PIN.
 
+### Fixed
+
+- Live channels no longer turn up under **Continue watching**, and watching one no longer
+  replaces the saved position of a film that has the same number.
+
 ## 1.0.6
 
 Updating from 1.0.4 brings everything listed under 1.0.5 as well, so read its "Before
