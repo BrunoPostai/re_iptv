@@ -1429,6 +1429,23 @@ automated tests.
 
 ---
 
+## 50. M3U playlists open from the saved catalogue — `[~]`
+
+Only Xtream playlists did. The stream addresses of an M3U playlist are only in its file,
+so the file was downloaded at every launch. The addresses and episodes are now saved
+with the catalogue, and the file is downloaded when that is 12 hours old, as for Xtream.
+If the download fails, the saved catalogue still plays.
+
+The addresses usually carry the account's password, so they are only saved encrypted:
+AES-256-GCM, with a key that the system's own key seals (`SecretCodec.sealLarge`). Where
+there is no such key, as on iOS for now, they are not saved and the file is downloaded
+at every launch as before.
+
+**To check:** the first launch after updating downloads an M3U playlist once more. The
+second should show it at once, and a channel, a film and an episode should all play.
+
+---
+
 ## Backlog
 
 - Preview: optional custom "offline" image via `branding`, if the built-in card

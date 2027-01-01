@@ -487,6 +487,48 @@ class M3uSource implements PlaylistSource {
 
   final Map<int, String> _urls = {};
 
+  /// Whether the playlist has been downloaded or [restore]d, without which nothing
+  /// in it has an address.
+  bool get isLoaded => _urls.isNotEmpty;
+
+  /// What [restore] needs to play the saved catalogue without the file. The
+  /// addresses in it usually carry the account's password.
+  Map<String, dynamic> toSaved() => {
+        'urls': {for (final e in _urls.entries) '${e.key}': e.value},
+        'series': [
+          for (final s in _series.values)
+            {
+              'series': s.toJson(),
+              'episodes': [
+                for (final season in _episodes[s.seriesId]!.values)
+                  for (final episode in season) episode.toJson(),
+              ],
+            },
+        ],
+      };
+
+  /// Takes up what [toSaved] returned, unless the file itself has arrived meanwhile.
+  void restore(Map<String, dynamic> saved) {
+    if (isLoaded) return;
+    final urls = {
+      for (final e in (saved['urls'] as Map).entries) int.parse(e.key as String): e.value as String,
+    };
+    final series = <int, Series>{};
+    final episodes = <int, Map<int, List<Episode>>>{};
+    for (final entry in (saved['series'] as List).cast<Map<String, dynamic>>()) {
+      final s = Series.fromJson(entry['series'] as Map<String, dynamic>);
+      series[s.seriesId] = s;
+      final seasons = episodes[s.seriesId] = {};
+      for (final raw in (entry['episodes'] as List).cast<Map<String, dynamic>>()) {
+        final episode = Episode.fromJson(raw, season: 0);
+        seasons.putIfAbsent(episode.season, () => []).add(episode);
+      }
+    }
+    _series.addAll(series);
+    _episodes.addAll(episodes);
+    _urls.addAll(urls);
+  }
+
   void _rebuildUrls(String body) {
     for (final line in body.split(RegExp(r'\r?\n'))) {
       final trimmed = line.trim();
@@ -595,11 +637,10 @@ class M3uSource implements PlaylistSource {
     );
   }
 
+  /// Throws when the film is not known here, as after a [restore]: the file says
+  /// nothing about it that the saved catalogue does not.
   @override
-  Future<Movie> movieInfo(int vodId) async => _movies.firstWhere(
-        (m) => m.streamId == vodId,
-        orElse: () => Movie(streamId: vodId, name: 'Movie'),
-      );
+  Future<Movie> movieInfo(int vodId) async => _movies.firstWhere((m) => m.streamId == vodId);
 
   @override
   Future<List<EpgProgram>> shortEpg(int streamId) async => const [];

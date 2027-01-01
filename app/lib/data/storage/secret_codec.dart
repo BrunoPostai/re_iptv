@@ -1,5 +1,10 @@
 import 'dart:convert';
 import 'dart:developer' show log;
+import 'dart:io' show gzip;
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../models/models.dart';
 import 'secret_protector.dart';
@@ -58,6 +63,60 @@ class SecretCodec {
       log('A stored secret could not be opened (${error.runtimeType})');
       return null;
     }
+  }
+
+  static const _largeKey = 'key';
+  static const _largeData = 'data';
+
+  /// [value], which has to be JSON, encrypted for storage, or null when that is not
+  /// possible here.
+  ///
+  /// For what runs to megabytes. The system's key is slow on that much, and is used
+  /// on the isolate that draws the frame, so it only seals a key made for the
+  /// occasion, and the rest happens in a background isolate.
+  Future<Map<String, Object>?> sealLarge(Object value) async {
+    final key = Uint8List.fromList(SecretKeyData.random(length: 32).bytes);
+    final sealedKey = await seal(base64.encode(key));
+    if (sealedKey == null) return null;
+    return {_largeKey: sealedKey, _largeData: await compute(_encryptLarge, (value, key))};
+  }
+
+  /// What [sealLarge] was given, or null when there is nothing this device can open.
+  Future<Object?> openLarge(Object? stored) async {
+    if (stored is! Map) return null;
+    final sealedKey = stored[_largeKey];
+    final data = stored[_largeData];
+    if (!isSealed(sealedKey) || data is! Uint8List) return null;
+    final key = await open(sealedKey as String);
+    if (key == null) return null;
+    try {
+      return await compute(_decryptLarge, (data, base64.decode(key)));
+    } catch (error) {
+      log('Stored data could not be decrypted (${error.runtimeType})');
+      return null;
+    }
+  }
+
+  static final _cipher = AesGcm.with256bits();
+
+  static Future<Uint8List> _encryptLarge((Object, Uint8List) input) async {
+    final (value, key) = input;
+    final box = await _cipher.encrypt(
+      gzip.encode(utf8.encode(json.encode(value))),
+      secretKey: SecretKey(key),
+    );
+    return box.concatenation();
+  }
+
+  static Future<Object?> _decryptLarge((Uint8List, Uint8List) input) async {
+    final (data, key) = input;
+    final box = SecretBox.fromConcatenation(
+      data,
+      nonceLength: _cipher.nonceLength,
+      macLength: _cipher.macAlgorithm.macLength,
+    );
+    final plain = await _cipher.decrypt(box, secretKey: SecretKey(key));
+    return json.decode(utf8.decode(gzip.decode(plain)));
   }
 
   /// The form [playlist] is stored in: sealed, or as plain as ever when the

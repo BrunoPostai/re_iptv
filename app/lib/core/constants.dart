@@ -83,6 +83,10 @@ class ContentKeys {
   /// When this playlist's catalogue was downloaded, as an ISO-8601 string.
   static const updatedAt = 'catalogue-updated-at';
 
+  /// What an M3U playlist is played by, encrypted: its stream addresses, which
+  /// usually carry the account's password, and its episodes.
+  static const addresses = 'saved-addresses';
+
   /// Prefix of the guide listings kept in a content box: one entry per channel per
   /// day, keyed `epg-<date>-<streamId>`, so a day's entries can be found and
   /// dropped by key alone.
