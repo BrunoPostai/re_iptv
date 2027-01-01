@@ -43,7 +43,12 @@ class ContentBrowserScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.read<SettingsBloc>().state;
 
+    // The phone keeps this screen alive while the playlist is changed elsewhere, and
+    // everything on it, down to the search typed, belongs to the playlist it was
+    // opened for. A new key starts it again for the new one.
+    final playlistId = context.select((PlaylistBloc bloc) => bloc.state.active?.id);
     return BlocProvider<ContentBloc>(
+      key: ValueKey(playlistId),
       create: (_) => ContentBloc(
         getIt<ContentRepository>(),
         getIt<PlaylistRepository>(),
