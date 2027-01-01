@@ -116,6 +116,9 @@ flutter analyze        # clean
 flutter test           # models, config merge, Xtream/M3U parsing, URL builders
 ```
 
+GitHub runs both on every pull request and on every push to `main`
+([`tests.yml`](.github/workflows/tests.yml)).
+
 The demo/registration-free build starts with an empty playlist list — add your own
 through **Change Playlist → Add Playlist**.
 
