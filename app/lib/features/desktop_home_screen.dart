@@ -29,7 +29,7 @@ class DesktopHomeScreen extends StatefulWidget {
 }
 
 class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
-  String _version = '1.0.4';
+  String _version = '1.0.5';
 
   @override
   void initState() {
