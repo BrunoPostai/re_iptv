@@ -1,0 +1,47 @@
+# Release notes
+
+## 1.0.5
+
+### Before you update
+
+- **Install over the existing app, without uninstalling.** Playlists, favourites and
+  the PIN are kept, and saved logins are encrypted on the first start.
+- **Do not go back to 1.0.4 afterwards.** It cannot read the encrypted logins, and
+  adding or removing a playlist in it erases them for good.
+- The first launch downloads Xtream playlists once more. Later ones open faster.
+- Favourites and resume positions saved for series in **M3U** playlists do not carry
+  over, because episodes are now grouped differently. Xtream playlists are unaffected.
+- Movie and series categories you hid in the past become hidden again.
+
+### New
+
+- **Backup and restore.** Settings → Backup & Restore moves playlists, favourites,
+  watched marks and resume positions between Windows and Android in a
+  password-protected file. That password cannot be recovered. The PIN and the settings
+  are not in the file.
+- **Forgot PIN?** A forgotten parental PIN can be replaced by entering the login of
+  every playlist in the app. Nothing is deleted.
+- **Encrypted logins.** Playlist logins and the PIN are encrypted on Windows and
+  Android. The iOS version still stores them as plain text.
+- **Faster start with Xtream playlists.** The app opens with the saved catalogue and
+  downloads it again only when it is 12 hours old. "Refresh content" always downloads.
+- **Android has its own icon**, including a themed one for Android 13 and later.
+
+### Fixed
+
+- A provider refusing the account no longer empties the saved playlist, and the app
+  says when a refresh fails.
+- "Clear cache" keeps favourites, history and resume positions.
+- Hidden movie and series categories stay hidden after a restart.
+- Movies, episodes, search and catch-up ask for the PIN when the category is hidden. So
+  do changing the PIN and editing the hidden categories.
+- Favorites, Continue Watching and Recently Viewed show their items instead of opening
+  empty.
+- On the phone, tabs that were already open follow a switch of playlist.
+- Movie and series pages show the new resume position as soon as the player closes.
+- A changed stream format applies to the next stream, without a restart.
+- Removing the active playlist switches to another one, or to none after the last.
+- New episodes appear after a refresh, and a series whose details cannot be fetched no
+  longer loads forever.
+- M3U playlists sort channels, movies and series correctly.
+- Refresh errors no longer show the provider's address, which could contain the password.
