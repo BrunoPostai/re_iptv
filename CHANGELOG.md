@@ -8,7 +8,7 @@
   the PIN are kept, and saved logins are encrypted on the first start.
 - **Do not go back to 1.0.4 afterwards.** It cannot read the encrypted logins, and
   adding or removing a playlist in it erases them for good.
-- The first launch downloads Xtream playlists once more. Later ones open faster.
+- The first launch downloads your playlists once more. Later ones open faster.
 - Favourites and resume positions saved for series in **M3U** playlists do not carry
   over, because episodes are now grouped differently. Xtream playlists are unaffected.
 - Movie and series categories you hid in the past become hidden again.
@@ -23,8 +23,9 @@
   every playlist in the app. Nothing is deleted.
 - **Encrypted logins.** Playlist logins and the PIN are encrypted on Windows and
   Android. The iOS version still stores them as plain text.
-- **Faster start with Xtream playlists.** The app opens with the saved catalogue and
-  downloads it again only when it is 12 hours old. "Refresh content" always downloads.
+- **Faster start.** The app opens with the saved catalogue and downloads it again only
+  when it is 12 hours old, for Xtream and M3U playlists alike. "Refresh content" always
+  downloads. On iOS, M3U playlists are still downloaded at every launch.
 - **Android has its own icon**, including a themed one for Android 13 and later.
 
 ### Fixed
