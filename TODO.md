@@ -1334,6 +1334,27 @@ screen lists the channels last watched. The counts are of what the row will show
 
 ---
 
+## 45. Five leftovers from the review — `[x]`
+
+- **The page under the player did not notice it had been left.** Film and series pages
+  asked for a `ContentBloc` that is not above them, and the error stopped them from
+  reading the new resume position. They read it now.
+- **A new stream format waited for a restart.** The source, and the format in it, was
+  kept for the session; a changed setting now builds a new one.
+- **The last playlist stayed active after it was removed.** Removing the active one now
+  leaves none, or hands over to another and refreshes it.
+- **M3U channels without a file extension were films.** They are live, unless the path,
+  a length or the group says otherwise.
+- **M3U series were grouped by `tvg-id`.** They go by title and group now, with season
+  and episode numbers read from the name. Favourites and resume positions of M3U series
+  saved before this do not carry over.
+
+Series details are also fetched again after each refresh. They were kept for good, so
+new episodes never appeared; a series whose details cannot be fetched no longer loads
+for ever.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the
