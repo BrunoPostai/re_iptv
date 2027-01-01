@@ -29,6 +29,8 @@
     "hide_live_categories": "Hide Live Categories",
     "hide_movie_categories": "Hide Movie Categories",
     "hide_series_categories": "Hide Series Categories",
+    "backup_restore": "Backup & Restore",
+    "restore_backup": "Restore Backup",
     "clear_cache": "Clear Cache",
     "about": "About",
     "profile_settings": "Profile & Settings",

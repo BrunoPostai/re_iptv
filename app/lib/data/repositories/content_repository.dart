@@ -425,7 +425,7 @@ class ContentRepository {
     final value = '$id';
     ids.remove(value);
     ids.insert(0, value);
-    await _storage.saveIdList(box, watchedKey(kind), ids.take(100).toList());
+    await _storage.saveIdList(box, watchedKey(kind), ids.take(_watchedLimit).toList());
   }
 
   Future<List<WatchProgress>> continueWatching(Playlist playlist, ContentKind kind) async {
@@ -447,7 +447,7 @@ class ContentRepository {
     final list = _storage.progressList(box, key).toList()
       ..removeWhere((e) => e.id == progress.id)
       ..insert(0, progress);
-    await _storage.saveProgressList(box, key, list.take(50).toList());
+    await _storage.saveProgressList(box, key, list.take(_progressLimit).toList());
   }
 
   /// Drops one resume entry and leaves the rest of the list alone, so that an
@@ -484,16 +484,61 @@ class ContentRepository {
     await box.deleteAll(box.keys.where((key) => !_viewerKeys.contains(key)).toList());
   }
 
-  static const _viewerKeys = {
+  /// What the viewer made of [playlist], in the form a backup carries it.
+  Future<Map<String, dynamic>> viewerState(Playlist playlist) async {
+    final box = await _box(playlist);
+    return {
+      for (final key in _idListKeys) key: _storage.idList(box, key),
+      for (final key in _progressKeys)
+        key: [for (final e in _storage.progressList(box, key)) e.toJson()],
+    };
+  }
+
+  /// Adds [state], made by [viewerState], to what is already here. Nothing here is
+  /// removed, and of two resume positions for one item the later one is kept.
+  Future<void> mergeViewerState(Playlist playlist, Map<String, dynamic> state) async {
+    final box = await _box(playlist);
+    for (final key in _idListKeys) {
+      final incoming = state[key];
+      if (incoming is! List) continue;
+      final ids = {..._storage.idList(box, key), for (final id in incoming) '$id'};
+      final favourites = _favoriteKeys.contains(key);
+      await _storage.saveIdList(box, key, [...favourites ? ids : ids.take(_watchedLimit)]);
+    }
+    for (final key in _progressKeys) {
+      final incoming = state[key];
+      if (incoming is! List) continue;
+      final latest = {for (final e in _storage.progressList(box, key)) e.id: e};
+      for (final raw in incoming.whereType<Map>()) {
+        final entry = WatchProgress.fromJson(Map<String, dynamic>.from(raw));
+        final here = latest[entry.id];
+        if (here == null || entry.updatedAt.isAfter(here.updatedAt)) latest[entry.id] = entry;
+      }
+      final list = latest.values.toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      await _storage.saveProgressList(box, key, list.take(_progressLimit).toList());
+    }
+    // The catalogue is the same, but the screens showing it mark these in it.
+    _updates.add(playlist.id);
+  }
+
+  /// How many watched marks and resume positions are kept of each kind.
+  static const _watchedLimit = 100;
+  static const _progressLimit = 50;
+
+  static const _favoriteKeys = {
     ContentKeys.favoriteChannels,
     ContentKeys.favoriteMovies,
     ContentKeys.favoriteSeries,
+  };
+  static const _idListKeys = {
+    ..._favoriteKeys,
     ContentKeys.watchedChannels,
     ContentKeys.watchedMovies,
     ContentKeys.watchedSeries,
-    ContentKeys.continueMovies,
-    ContentKeys.continueSeries,
   };
+  static const _progressKeys = {ContentKeys.continueMovies, ContentKeys.continueSeries};
+
+  static const _viewerKeys = {..._idListKeys, ..._progressKeys};
 
   /// Removes configuration, cached content and watch state for one playlist.
   Future<void> clearPlaylistCache(Playlist playlist) async {

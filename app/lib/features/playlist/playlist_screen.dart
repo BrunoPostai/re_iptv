@@ -14,6 +14,7 @@ import '../../data/repositories/content_repository.dart';
 import '../../data/storage/app_storage.dart';
 import '../../widgets/common.dart';
 import '../../widgets/title_bar.dart';
+import '../settings/backup_dialog.dart';
 
 /// Playlist management: add, select, remove and inspect account details.
 class PlaylistScreen extends StatelessWidget {
@@ -67,10 +68,7 @@ class PlaylistScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   if (state.playlists.isEmpty)
-                                    const EmptyBlock(
-                                      message: 'No playlists yet. Add an Xtream or M3U playlist.',
-                                      icon: Icons.playlist_add,
-                                    )
+                                    _NoPlaylists(restoreLabel: settings.l10n.t('restore_backup'))
                                   else
                                     for (final playlist in state.playlists)
                                       _PlaylistRadioRow(
@@ -95,10 +93,7 @@ class PlaylistScreen extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: state.playlists.isEmpty
-                                      ? const EmptyBlock(
-                                          message: 'No playlists yet. Add an Xtream or M3U playlist.',
-                                          icon: Icons.playlist_add,
-                                        )
+                                      ? _NoPlaylists(restoreLabel: settings.l10n.t('restore_backup'))
                                       : ListView.builder(
                                           padding: const EdgeInsets.all(16),
                                           itemCount: state.playlists.length,
@@ -149,6 +144,33 @@ class PlaylistScreen extends StatelessWidget {
     if (!confirmed) return;
     await getIt<ContentRepository>().clearPlaylistCache(playlist);
     bloc.add(PlaylistRemovedEvent(playlist.id));
+  }
+}
+
+/// A new installation: nothing to choose from yet, and the place to bring the
+/// playlists of another device in.
+class _NoPlaylists extends StatelessWidget {
+  const _NoPlaylists({required this.restoreLabel});
+
+  final String restoreLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const EmptyBlock(
+          message: 'No playlists yet. Add an Xtream or M3U playlist.',
+          icon: Icons.playlist_add,
+        ),
+        TextButton.icon(
+          onPressed: () => restoreBackup(context),
+          icon: const Icon(Icons.settings_backup_restore, size: 18),
+          label: Text(restoreLabel),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
   }
 }
 
