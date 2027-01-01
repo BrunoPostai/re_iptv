@@ -382,7 +382,14 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
   Future<void> _onRefreshed(ContentRefreshed event, Emitter<ContentState> emit) async {
     final playlist = _active;
     if (playlist == null) return;
-    await _content.sync(playlist);
+    emit(state.copyWith(clearError: true));
+    try {
+      await _content.sync(playlist);
+    } catch (error) {
+      // What was saved is still there, so the lists stay as they are.
+      emit(state.copyWith(loading: false, error: error.toString()));
+      return;
+    }
     await _load(state.kind, emit);
   }
 

@@ -357,6 +357,47 @@ void main() {
     await content.shortEpg(playlist, 1);
     expect(source.callsFor(1), 2);
   });
+
+  group('clearing the cache', () {
+    setUp(() async {
+      await storage.saveChannels(box, const [Channel(streamId: 1, name: 'A')]);
+      await storage.saveMovies(box, const [Movie(streamId: 7, name: 'B')]);
+      await box.put('series-info-3', '{}');
+      await box.put('epg-2026-01-01-1', '[]');
+      await content.toggleFavorite(playlist, ContentKind.live, 1);
+      await content.toggleFavorite(playlist, ContentKind.movie, 7);
+      await content.toggleFavorite(playlist, ContentKind.series, 3);
+      await content.markWatched(playlist, ContentKind.movie, 7);
+      await content.saveProgress(playlist, film());
+      await content.saveProgress(playlist, episode());
+    });
+
+    test('drops everything that can be downloaded again', () async {
+      await content.clearCatalogue(playlist);
+
+      expect(await content.channels(playlist), isEmpty);
+      expect(await content.movies(playlist), isEmpty);
+      expect(box.containsKey('series-info-3'), isFalse);
+      expect(box.containsKey('epg-2026-01-01-1'), isFalse);
+    });
+
+    test('keeps favourites, watched marks and resume positions', () async {
+      await content.clearCatalogue(playlist);
+
+      expect(await content.favorites(playlist, ContentKind.live), ['1']);
+      expect(await content.favorites(playlist, ContentKind.movie), ['7']);
+      expect(await content.favorites(playlist, ContentKind.series), ['3']);
+      expect(await content.watched(playlist, ContentKind.movie), ['7']);
+      expect(await content.continueWatching(playlist, ContentKind.movie), hasLength(1));
+      expect(await content.continueWatching(playlist, ContentKind.series), hasLength(1));
+    });
+
+    test('removing the playlist still leaves nothing behind', () async {
+      await content.clearPlaylistCache(playlist);
+
+      expect(box.keys, isEmpty);
+    });
+  });
 }
 
 /// A `PlaylistRepository` handing out one counting source.

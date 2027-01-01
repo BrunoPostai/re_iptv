@@ -519,3 +519,15 @@ Future<bool> confirmDialog(
   );
   return result ?? false;
 }
+
+/// Says that a refresh failed while what was saved before it stays on screen —
+/// which otherwise looks exactly like a refresh that found nothing new.
+void showRefreshFailed(BuildContext context) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('The playlist could not be refreshed. Anything saved before is still here.'),
+      ),
+    );
+}

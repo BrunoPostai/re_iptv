@@ -15,6 +15,7 @@ import '../../data/sources/playlist_source.dart';
 import '../../widgets/category_sidebar.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media_grid.dart';
+import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/title_bar.dart';
 import '../player/player_screen.dart';
@@ -73,6 +74,7 @@ class _ReplayBodyState extends State<_ReplayBody> {
       );
       return;
     }
+    if (!await unlockCategory(context, channel.categoryId) || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(

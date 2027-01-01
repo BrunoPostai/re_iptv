@@ -135,7 +135,11 @@ class _BrowserBodyState extends State<_BrowserBody> {
     // grid — what is left is one column of posters 160 wide. There the
     // categories become a drawer, as they already do on Live and Catch Up, and
     // the grid takes the whole width.
-    return BlocBuilder<ContentBloc, ContentState>(
+    return BlocConsumer<ContentBloc, ContentState>(
+      // With nothing saved the screen itself shows the error instead.
+      listenWhen: (previous, current) =>
+          previous.error != current.error && current.error != null && current.rows.isNotEmpty,
+      listener: (context, _) => showRefreshFailed(context),
       builder: (context, state) {
         final query = state.query.trim();
         final showShelves = compact &&

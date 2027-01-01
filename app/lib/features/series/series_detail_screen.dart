@@ -13,6 +13,7 @@ import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
 import '../../widgets/common.dart';
+import '../../widgets/pin_dialog.dart';
 import '../../widgets/smart_image.dart';
 import '../../widgets/title_bar.dart';
 import '../player/player_screen.dart';
@@ -168,6 +169,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         ? _queue[index]
         : _mediaItem(series, episode, playlist);
     if (item.url.isEmpty) return;
+    // The series as it was listed: the provider's details leave the category out.
+    if (!await unlockCategory(context, widget.series.categoryId) || !mounted) return;
     final id = ContentRepository.episodeProgressId(series.seriesId, episode.streamId);
     await Navigator.of(context).push(
       MaterialPageRoute(

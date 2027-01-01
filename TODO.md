@@ -1301,6 +1301,27 @@ desktop-only. Verified on the Nothing Phone (2) with `main · Xtream · active`.
 
 ---
 
+## 43. A refused account emptied the catalogue, and three locks that did not hold — `[x]`
+
+Found while reviewing the code, each reproduced by a test before it was fixed.
+
+- **A refused account emptied the catalogue.** A panel that turns an account away
+  answers `200 OK` with no lists in it, and the sync stored that as an empty
+  playlist. It now stops before writing anything (`SourceRejectedException`), and a
+  refresh that fails says so instead of passing for one that found nothing new.
+- **"Clear cache" took favourites, watch history and resume positions with it.** It
+  now drops only what can be downloaded again (`clearCatalogue`); removing a
+  playlist still removes everything.
+- **Hidden movie and series categories came back after a restart.** They were saved,
+  but only the live ones were read back.
+- **The PIN guarded the live screen and nothing else.** Films, episodes, search and
+  catch-up now ask for it too (`unlockCategory`), and so do changing the PIN and the
+  hide-category lists. A new PIN has to be four to six digits.
+
+A forgotten PIN has no reset: clearing the app's data is the way out.
+
+---
+
 ## Backlog
 
 - Android still uses the launcher icon `flutter create` made: Flutter's logo, on the

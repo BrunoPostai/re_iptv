@@ -202,7 +202,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       volume: _storage.readSetting<double>(StoreKeys.volume, _config.player.defaultVolume),
       pin: _storage.readSetting(StoreKeys.lockCode, ''),
       sortType: _storage.readSetting(StoreKeys.sortChannelType, 'default'),
-      hiddenCategories: _storage.readStringList(StoreKeys.hideLiveCategories).toSet(),
+      hiddenCategories: _storedHiddenCategories(),
       ready: true,
     ));
   }
@@ -240,6 +240,13 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _storage.writeSetting(StoreKeys.lockCode, event.pin);
   }
 
+  /// The hidden categories of every kind, as they were last saved.
+  Set<String> _storedHiddenCategories() => {
+        ..._storage.readStringList(StoreKeys.hideLiveCategories),
+        ..._storage.readStringList(StoreKeys.hideVodCategories),
+        ..._storage.readStringList(StoreKeys.hideSeriesCategories),
+      };
+
   Future<void> _onCategoryVisibilityToggled(
       CategoryVisibilityToggled event, Emitter<SettingsState> emit) async {
     final key = switch (event.kind) {
@@ -247,11 +254,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       ContentKind.movie => StoreKeys.hideVodCategories,
       ContentKind.series => StoreKeys.hideSeriesCategories,
     };
-    final all = <String>{
-      ..._storage.readStringList(StoreKeys.hideLiveCategories),
-      ..._storage.readStringList(StoreKeys.hideVodCategories),
-      ..._storage.readStringList(StoreKeys.hideSeriesCategories),
-    };
+    final all = _storedHiddenCategories();
     final kindSpecific = _storage.readStringList(key).toSet();
     if (!kindSpecific.remove(event.categoryId)) {
       kindSpecific.add(event.categoryId);

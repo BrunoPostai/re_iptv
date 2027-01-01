@@ -13,6 +13,7 @@ import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/storage/app_storage.dart';
 import '../../widgets/common.dart';
+import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/title_bar.dart';
 import '../live/live_screen.dart';
@@ -143,6 +144,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (playlist == null) return;
     final url = getIt<PlaylistRepository>().sourceFor(playlist).liveUrl(channel);
     if (url.isEmpty) return;
+    if (!await unlockCategory(context, channel.categoryId) || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(

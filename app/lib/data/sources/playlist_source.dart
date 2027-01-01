@@ -32,6 +32,20 @@ class PlaylistAuth {
     this.serverVersion = '',
   });
 
+  /// Why this account has no catalogue to offer, or null when it does.
+  ///
+  /// The status is looked at as well as [ok]: some panels go on authenticating an
+  /// expired account and answer every list with an empty one. The expiry date is
+  /// not, because it is only as right as this device's clock.
+  String? get rejection {
+    const refused = {'expired', 'banned', 'disabled'};
+    if (ok && !refused.contains(status.toLowerCase())) return null;
+    if (message != null) return message;
+    return status.isEmpty
+        ? 'The provider refused this account.'
+        : 'The provider refused this account (status: $status).';
+  }
+
   bool get expired {
     if (expiryDate.isEmpty) return false;
     final ts = int.tryParse(expiryDate);
@@ -44,6 +58,18 @@ class PlaylistAuth {
     if (ts == null || ts == 0) return null;
     return DateTime.fromMillisecondsSinceEpoch(ts * 1000);
   }
+}
+
+/// The provider answered, but not with this account's catalogue.
+///
+/// A panel that turns an account away does so with a `200 OK`, so without this an
+/// expired subscription looks exactly like a playlist with nothing in it.
+class SourceRejectedException implements Exception {
+  const SourceRejectedException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 /// A source of channels/movies/series for one playlist.
@@ -124,6 +150,15 @@ class XtreamSource implements PlaylistSource {
     );
     final data = res.data;
     if (data is List) return data;
+    // The account envelope instead of a list is how a panel says no part-way
+    // through, and text is an error page. Anything else that is not a list is how
+    // some panels spell "none of these".
+    if (data is Map && data['user_info'] != null) {
+      throw const SourceRejectedException('The provider refused this account.');
+    }
+    if (data is String && data.trim().isNotEmpty) {
+      throw const SourceRejectedException('The provider did not answer with a catalogue.');
+    }
     return const [];
   }
 
