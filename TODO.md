@@ -1407,7 +1407,7 @@ with playlists and favourites still there.
 
 ---
 
-## 47. Backup and restore — `[~]`
+## 49. Backup and restore — `[~]`
 
 Settings → Backup & Restore saves every playlist, its favourites, watched marks and
 resume positions to a file, and adds such a file to what is on another device. The
