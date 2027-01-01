@@ -103,7 +103,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                                   label: 'Current Playlist Expired On:',
                                   value: state.auth?.expiryDateTime != null
                                       ? formatDate(state.auth!.expiryDateTime!)
-                                      : 'ΓÇö',
+                                      : '—',
                                 ),
                               ),
                             ),
