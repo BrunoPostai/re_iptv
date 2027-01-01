@@ -67,3 +67,21 @@ ImageProvider? resolveImage(String path) {
 }
 
 bool isRemote(String path) => path.startsWith('http://') || path.startsWith('https://');
+
+/// A playlist address the way it is stored, whichever way it was typed.
+String normalisePlaylistUrl(String value) {
+  var url = value.trim();
+  if (url.isEmpty) return '';
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = 'http://$url';
+  }
+  return url.replaceAll(RegExp(r'/+$'), '');
+}
+
+/// [error] without the addresses in it.
+///
+/// Network errors quote the address that failed, and a provider's address has the
+/// account's password in it. On screen it could be read by anyone, and the password
+/// is what a forgotten PIN is reset with.
+String withoutAddresses(Object error, {String replacement = 'the server'}) =>
+    error.toString().replaceAll(RegExp(r'https?://\S+', caseSensitive: false), replacement);

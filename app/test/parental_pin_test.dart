@@ -11,6 +11,7 @@ import 'package:re_iptv/core/config/app_config.dart';
 import 'package:re_iptv/core/constants.dart';
 import 'package:re_iptv/core/di/injector.dart';
 import 'package:re_iptv/core/theme/app_theme.dart';
+import 'package:re_iptv/core/utils/formatters.dart';
 import 'package:re_iptv/data/models/models.dart';
 import 'package:re_iptv/data/repositories/content_repository.dart';
 import 'package:re_iptv/data/repositories/playlist_repository.dart';
@@ -232,6 +233,120 @@ void main() {
     await tester.enterText(field, '12ab56');
     await tap(tester, find.text('Save'));
     expect(settings.state.pin, '1256');
+  });
+
+  group('a forgotten PIN', () {
+    final fields =
+        find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+
+    Future<void> forget(WidgetTester tester) async {
+      await open(tester, const SettingsScreen());
+      await tap(tester, find.text('parental_control'));
+      await tap(tester, find.text('Forgot PIN?'));
+    }
+
+    Future<void> save(WidgetTester tester, List<Playlist> playlists) =>
+        tester.runAsync(() => storage.savePlaylists(playlists));
+
+    testWidgets('is replaced with the login, and the playlists stay', (tester) async {
+      await forget(tester);
+      await tester.enterText(fields, 'pass');
+      await tap(tester, find.text('Continue'));
+      expect(settings.state.pin, '1234', reason: 'kept until a new one is saved');
+
+      await tester.enterText(fields, '5678');
+      await tap(tester, find.text('Save'));
+
+      expect(settings.state.pin, '5678');
+      expect(storage.pin, '5678');
+      expect(storage.loadPlaylists(), [playlist]);
+      expect(settings.state.isHidden('locked'), isTrue);
+    });
+
+    testWidgets('is kept when the password is wrong or missing', (tester) async {
+      await forget(tester);
+      for (final guess in ['', 'user', 'PASS']) {
+        await tester.enterText(fields, guess);
+        await tap(tester, find.text('Continue'));
+        expect(find.textContaining('does not match'), findsOneWidget, reason: guess);
+        expect(find.text('Save'), findsNothing);
+      }
+      expect(settings.state.pin, '1234');
+    });
+
+    testWidgets('cannot be reset with a playlist added for the purpose', (tester) async {
+      await save(tester, const [
+        playlist,
+        Playlist(
+          id: 'p2',
+          name: 'Made up',
+          url: 'http://x',
+          username: 'a',
+          password: 'known',
+        ),
+      ]);
+      await forget(tester);
+      expect(fields, findsNWidgets(2));
+
+      await tester.enterText(fields.at(0), 'guess');
+      await tester.enterText(fields.at(1), 'known');
+      await tap(tester, find.text('Continue'));
+
+      expect(find.textContaining('does not match'), findsOneWidget);
+    });
+
+    testWidgets('takes the full address of an M3U playlist', (tester) async {
+      await save(tester, const [
+        playlist,
+        Playlist(
+          id: 'p2',
+          name: 'List',
+          url: 'http://tv.example/get.php?password=abc',
+          type: PlaylistType.m3u,
+        ),
+      ]);
+      await forget(tester);
+
+      await tester.enterText(fields.at(0), 'pass');
+      await tester.enterText(fields.at(1), 'http://tv.example');
+      await tap(tester, find.text('Continue'));
+      expect(find.textContaining('does not match'), findsOneWidget);
+
+      await tester.enterText(fields.at(1), ' tv.example/get.php?password=abc ');
+      await tap(tester, find.text('Continue'));
+      expect(find.text('Save'), findsOneWidget);
+    });
+
+    testWidgets('is not reset with an address the app shows', (tester) async {
+      await save(tester, const [
+        playlist,
+        Playlist(
+          id: 'p2',
+          name: 'Open list',
+          url: 'http://tv.example',
+          type: PlaylistType.m3u,
+        ),
+      ]);
+      await forget(tester);
+
+      expect(find.textContaining('"Open list" has no login'), findsOneWidget);
+      expect(find.text('Continue'), findsNothing);
+    });
+
+    testWidgets('is not reset when there is no playlist to check', (tester) async {
+      await save(tester, const []);
+      await forget(tester);
+
+      expect(find.textContaining('Add your playlist first'), findsOneWidget);
+      expect(find.text('Continue'), findsNothing);
+    });
+
+    test('is not given away by an error that quotes the address', () {
+      const error = 'HttpException: Connection closed, '
+          'uri = http://tv.example/player_api.php?username=user&password=pass';
+
+      expect(withoutAddresses(error), 'HttpException: Connection closed, uri = the server');
+    });
   });
 
   group('a refresh that fails', () {

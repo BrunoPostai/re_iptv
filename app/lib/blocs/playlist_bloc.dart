@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
@@ -219,7 +220,7 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
       emit(state.copyWith(syncing: false, syncStage: 'ready', syncProgress: 1));
     } catch (error) {
       if (!current()) return;
-      emit(state.copyWith(syncing: false, error: error.toString(), syncStage: 'failed'));
+      emit(state.copyWith(syncing: false, error: withoutAddresses(error), syncStage: 'failed'));
     }
   }
 
@@ -237,7 +238,7 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
       if (!current()) return;
       emit(state.copyWith(auth: auth, error: auth.rejection));
     } on SourceRejectedException catch (error) {
-      if (current()) emit(state.copyWith(error: error.toString()));
+      if (current()) emit(state.copyWith(error: withoutAddresses(error)));
     } catch (_) {
       // Nothing was going to be refreshed, so there is no failure to report.
     }

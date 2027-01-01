@@ -1469,7 +1469,7 @@ class _RoundIcon extends StatelessWidget {
 /// account's username and password in the path. The viewer only needs to know it
 /// failed, not read their credentials back at them — or into a screenshot.
 String _readableError(String message) =>
-    message.replaceAll(RegExp(r'https?://\S+'), 'the stream');
+    withoutAddresses(message, replacement: 'the stream');
 
 /// The panel both of the player's centred messages sit on.
 class _PlayerPanel extends StatelessWidget {

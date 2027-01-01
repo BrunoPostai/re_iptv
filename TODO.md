@@ -1318,7 +1318,7 @@ Found while reviewing the code, each reproduced by a test before it was fixed.
   catch-up now ask for it too (`unlockCategory`), and so do changing the PIN and the
   hide-category lists. A new PIN has to be four to six digits.
 
-A forgotten PIN has no reset: clearing the app's data is the way out.
+A forgotten PIN had no reset then; see §47.
 
 ---
 
@@ -1371,6 +1371,40 @@ off until a new one is set. iOS still stores plain text.
 The playlists should play and the PIN should still be asked for, also after a second
 start.
 
+## 47. Android has its own launcher icon — `[~]`
+
+Android still showed Flutter's logo on the home screen and in the app drawer. It now
+has the same play mark on the blue plate as Windows and iOS, as an adaptive icon that
+the launcher can cut to any shape, and a themed version for Android 13 and later.
+`tools/make_app_icons.py` draws it with the others. It leaves out the word mark, because
+the launcher writes the name underneath.
+
+**To check:** install the build on the phone. The new icon should be on the home screen
+and in the app drawer; some launchers keep the old one until the phone restarts.
+
+---
+
+## 47. A forgotten PIN can be replaced — `[~]`
+
+The only way out was clearing the app's data, which took the playlists with it. Every
+PIN prompt now has **Forgot PIN?**, which asks for the login of every playlist in the
+app, the password of an Xtream one and the full address of an M3U one, and then for a
+new PIN. The old one stays until the new one is saved.
+
+- **Every playlist, not any.** Adding one takes no PIN, so a child could add a made-up
+  playlist and then prove to know that one. A playlist whose login is not known has to be
+  removed first, and its content goes with it.
+- **An M3U address that is only a host does not count.** The playlist screen shows it.
+- **Refresh errors no longer show addresses.** They could quote the provider's, with the
+  account's password in it.
+
+Whoever knows the playlists' logins can reset the PIN. So can anyone who knows the public
+address of an M3U list, when that is the only playlist.
+
+**To check:** with a PIN set, open Settings → Parental Control → **Forgot PIN?** on
+Windows and on the phone. A wrong password is refused; the right one leads to a new PIN,
+with playlists and favourites still there.
+
 ---
 
 ## 47. Backup and restore — `[~]`
@@ -1397,10 +1431,5 @@ automated tests.
 
 ## Backlog
 
-- Android still uses the launcher icon `flutter create` made: Flutter's logo, on the
-  home screen and in the app drawer. Windows and iOS now have proper ones
-  (`tools/make_app_icons.py`); Android needs an adaptive icon (`mipmap-anydpi-v26` with
-  foreground and background layers) rather than a flat bitmap, or the mark is clipped
-  by whatever shape the launcher masks it to.
 - Preview: optional custom "offline" image via `branding`, if the built-in card
   is not wanted.

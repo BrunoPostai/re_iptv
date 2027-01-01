@@ -13,6 +13,12 @@ goes down only to 40 px across the catalogue and keeps it everywhere.
 Icons are flattened to RGB for iOS because the App Store rejects an alpha
 channel.
 
+Android 8 and later gets an adaptive icon: a background and a foreground that the
+launcher masks to its own shape and may slide against each other. It carries the
+play mark alone, because the launcher writes the app's name underneath and a
+circular mask leaves no room for a word mark. Older versions draw a bitmap as it
+is, so theirs has its corners rounded here.
+
 Usage:
     python tools/make_app_icons.py
 """
@@ -25,11 +31,11 @@ import os
 import struct
 import sys
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from make_branding import make_logo  # noqa: E402  (path set up above)
+from make_branding import make_logo, play_triangle  # noqa: E402  (path set up above)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPICON = os.path.join(
@@ -45,11 +51,21 @@ MASTER = 1024
 WINDOWS_SIZES = (256, 128, 64, 48, 40, 32, 24, 20, 16)
 WINDOWS_WORDMARK_FROM = 48
 
+ANDROID_RES = os.path.join(ROOT, "app", "android", "app", "src", "main", "res")
+ANDROID_DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+# In dp. An adaptive layer is 108 square, of which the launcher shows the middle
+# 72; the rest is there to be slid into view.
+ANDROID_LEGACY = 48
+ANDROID_LAYER = 108
+ANDROID_VISIBLE = 72
+# Pillow draws shapes without antialiasing, so they are drawn large and reduced.
+SUPERSAMPLE = 4
 
-def render(size, wordmark=True):
+
+def render(size, wordmark=True, play=True):
     """One square icon, drawn rather than resampled, so edges stay crisp."""
     master_path = os.path.join(APPICON, f".{size}-{int(wordmark)}.png")
-    make_logo(master_path, size, full_bleed=True, wordmark=wordmark)
+    make_logo(master_path, size, full_bleed=True, wordmark=wordmark, play=play)
     with Image.open(master_path) as image:
         image.load()
         rendered = image.convert("RGB")
@@ -111,6 +127,53 @@ def write_windows_ico():
         handle.write(header + entries + payload)
 
 
+def _android_background(layer, visible):
+    """The plate's gradient across the visible part, its edge colours beyond."""
+    plate = render(visible, wordmark=False, play=False)
+    margin = (layer - visible) // 2
+    row = Image.new("RGB", (layer, 1), plate.getpixel((0, 0)))
+    row.paste(plate.getpixel((visible - 1, 0)), (margin + visible, 0, layer, 1))
+    row.paste(plate.crop((0, 0, visible, 1)), (margin, 0))
+    return row.resize((layer, layer), Image.NEAREST)
+
+
+def _android_foreground(layer, visible):
+    """The play mark alone, white on transparent."""
+    big = layer * SUPERSAMPLE
+    margin = (layer - visible) / 2 * SUPERSAMPLE
+    mask = Image.new("L", (big, big), 0)
+    points = play_triangle(visible * SUPERSAMPLE, wordmark=False)
+    ImageDraw.Draw(mask).polygon([(x + margin, y + margin) for x, y in points], fill=255)
+    image = Image.new("RGBA", (layer, layer), (255, 255, 255, 0))
+    image.putalpha(mask.resize((layer, layer), Image.LANCZOS))
+    return image
+
+
+def _android_legacy(size):
+    """The whole icon with rounded corners, for launchers that do not mask."""
+    big = size * SUPERSAMPLE
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=255
+    )
+    image = render(big, wordmark=False).convert("RGBA")
+    image.putalpha(mask)
+    return image.resize((size, size), Image.LANCZOS)
+
+
+def write_android_icons():
+    for density, scale in ANDROID_DENSITIES.items():
+        folder = os.path.join(ANDROID_RES, f"mipmap-{density}")
+        layer, visible = int(ANDROID_LAYER * scale), int(ANDROID_VISIBLE * scale)
+        for name, image in (
+            ("ic_launcher", _android_legacy(int(ANDROID_LEGACY * scale))),
+            ("ic_launcher_background", _android_background(layer, visible)),
+            ("ic_launcher_foreground", _android_foreground(layer, visible)),
+        ):
+            image.save(os.path.join(folder, f"{name}.png"), "PNG", optimize=True)
+    return 3 * len(ANDROID_DENSITIES)
+
+
 def main():
     if not os.path.isdir(APPICON):
         raise SystemExit(
@@ -120,6 +183,7 @@ def main():
     print(f"wrote {write_ios_icons()} icons into {APPICON}")
     write_windows_ico()
     print("wrote", WINDOWS_ICO)
+    print(f"wrote {write_android_icons()} icons into {ANDROID_RES}")
 
 
 if __name__ == "__main__":
