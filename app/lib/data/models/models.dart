@@ -451,6 +451,12 @@ class Episode extends Equatable {
         'season': season,
         'title': title,
         'container_extension': containerExtension,
+        'info': {
+          'plot': plot,
+          'duration': duration,
+          'movie_image': image,
+          'rating': rating,
+        },
       };
 
   @override

@@ -28,11 +28,11 @@ void main() {
 
   Widget host() => MaterialApp(
         home: Scaffold(
-          body: MovieDetailMobileBody(
+          body: MovieDetailBody(
             movie: movie,
             favorite: false,
             progress: null,
-            onPlay: () {},
+            onPlay: ({required resume}) {},
             onToggleFavorite: () {},
             onTrailer: () {},
           ),
@@ -52,7 +52,7 @@ void main() {
 
     final title = find.text(movie.name);
     final genre = find.text(movie.genre);
-    final plotLabel = find.text('PLOT');
+    final plotText = find.text(plot);
 
     expect(genre, findsOneWidget, reason: 'the genre must not be repeated');
     expect(
@@ -60,12 +60,12 @@ void main() {
       greaterThan(tester.getBottomLeft(title).dy),
     );
     expect(
-      tester.getTopLeft(plotLabel).dy,
+      tester.getTopLeft(plotText).dy,
       greaterThan(tester.getTopLeft(genre).dy),
     );
 
-    expect(tester.widget<Text>(title).style?.fontSize, 28);
-    expect(tester.widget<Text>(find.text(plot)).style?.fontSize, 15);
+    expect(tester.widget<Text>(plotText).style?.fontSize, greaterThanOrEqualTo(15));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a long plot scrolls until the trailer is reachable', (tester) async {
@@ -87,5 +87,41 @@ void main() {
       top,
       lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
     );
+  });
+
+  testWidgets('the largest text size still fits', (tester) async {
+    tester.view.physicalSize = const Size(1280, 890);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final size in const [Size(411, 890), Size(1024, 600), Size(1280, 760)]) {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: size, textScaler: const TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Scaffold(
+                body: MovieDetailBody(
+                  movie: movie,
+                  favorite: false,
+                  progress: WatchProgress(
+                    id: '7',
+                    kind: 'movie',
+                    title: movie.name,
+                    position: const Duration(minutes: 30),
+                    duration: const Duration(minutes: 84),
+                    updatedAt: DateTime(2026),
+                  ),
+                  onPlay: ({required resume}) {},
+                  onToggleFavorite: () {},
+                  onTrailer: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
   });
 }

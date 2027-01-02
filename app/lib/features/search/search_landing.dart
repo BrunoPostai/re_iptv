@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/platform/window_class.dart';
 import '../../core/theme/app_theme.dart';
+import '../../widgets/category_chips.dart';
+import '../../widgets/common.dart';
 
 /// The search screen before a query: recent queries and the three catalogues.
 class SearchLanding extends StatelessWidget {
@@ -27,109 +30,92 @@ class SearchLanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final inset = pageInset(context);
+    final places = [
+      _Place(Icons.live_tv, 'Live channels', '$channelCount channels', onChannels),
+      _Place(Icons.movie_outlined, 'Movies', '$movieCount films', onMovies),
+      _Place(Icons.video_library_outlined, 'Series', '$seriesCount shows', onSeries),
+    ];
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: EdgeInsets.fromLTRB(inset, 20, inset, 24),
       children: [
-        const Text(
-          'Search live channels, movies and series.',
-          style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
-        ),
         if (recent.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 20, bottom: 8),
-            child: Text(
-              'RECENT',
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
+          const SectionTitle('Searched before'),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               for (final query in recent)
-                GestureDetector(
-                  onTap: () => onRecent(query),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      border: Border.all(color: AppColors.divider),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      query,
-                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-                    ),
-                  ),
-                ),
+                SizedBox(height: 38, child: PillChip(label: query, onTap: () => onRecent(query))),
             ],
           ),
+          const SizedBox(height: 28),
         ],
-        Padding(
-          padding: const EdgeInsets.only(top: 22, bottom: 4),
-          child: Text(
-            'BROWSE',
-            style: TextStyle(
-              color: palette.accent,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
+        SectionTitle(recent.isEmpty ? 'Look through' : 'Or look through'),
+        const SizedBox(height: 12),
+        if (WindowClass.of(context).isCompact)
+          for (final place in places)
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: place)
+        else
+          Row(
+            children: [
+              for (final (index, place) in places.indexed) ...[
+                if (index > 0) const SizedBox(width: 14),
+                Expanded(child: place),
+              ],
+            ],
           ),
-        ),
-        _row(Icons.live_tv_outlined, 'Live channels', '$channelCount channels', onChannels),
-        _row(Icons.movie_outlined, 'Movies', '$movieCount films', onMovies),
-        _row(Icons.video_library_outlined, 'Series', '$seriesCount shows', onSeries),
       ],
     );
   }
+}
 
-  Widget _row(IconData icon, String title, String subtitle, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: Icon(icon, size: 20, color: AppColors.textMuted),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+class _Place extends StatelessWidget {
+  const _Place(this.icon, this.title, this.detail, this.onTap);
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Material(
+      color: palette.surface,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: palette.surfaceRaised,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Icon(icon, size: 28, color: Colors.white),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(detail, style: TextStyle(color: palette.muted, fontSize: 14)),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
-          ],
+            ],
+          ),
         ),
       ),
     );

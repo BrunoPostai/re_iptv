@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../blocs/settings_bloc.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/config/app_config.dart';
 import '../../core/di/injector.dart';
 import '../../core/platform/window_class.dart';
@@ -11,10 +12,15 @@ import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
+import '../../widgets/category_chips.dart';
+import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
+import '../../widgets/hero_panel.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/smart_image.dart';
 import '../../widgets/title_bar.dart';
+import '../home/home_picks.dart';
 import '../player/player_screen.dart';
 
 /// Series detail: seasons, episode list and resume support.
@@ -201,22 +207,27 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  /// The episode to carry on with: the one watched last, while it is unfinished.
+  (Episode, WatchProgress)? _latest(SeriesInfo? info, int seriesId) {
+    (Episode, WatchProgress)? latest;
+    for (final episode in info?.episodes.values.expand((list) => list) ?? const <Episode>[]) {
+      final progress =
+          _progress[ContentRepository.episodeProgressId(seriesId, episode.streamId)];
+      if (progress == null) continue;
+      if (latest == null || progress.updatedAt.isAfter(latest.$2.updatedAt)) {
+        latest = (episode, progress);
+      }
+    }
+    return latest;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final config = getIt<AppConfig>();
     final theme = context.watch<SettingsBloc>().state.theme;
-    // A phone has no room for a column beside a list: the details come first
-    // and the episodes follow them down the same page.
-    final compact = WindowClass.of(context).isCompact;
-    final info = _info;
-    final series = info?.series ?? widget.series;
-    final episodes = _season == null ? const <Episode>[] : (info?.episodes[_season] ?? const <Episode>[]);
-
     return Scaffold(
       body: AppBackground(
         image: theme.background,
-        scrim: 0.62,
         child: Column(
           children: [
             AppTitleBar(
@@ -227,97 +238,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             Expanded(
               child: _loading
                   ? const LoadingBlock(message: 'Loading episodes...')
-                  : compact
-                  ? SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: _details(context, series, info, episodes, compact: true),
-                            ),
-                          ),
-                          if (episodes.isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
-                              child: Text(
-                                'EPISODES',
-                                style: TextStyle(
-                                  color: palette.accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1,
-                                ),
-                              ),
-                            ),
-                          Container(
-                            color: Colors.black.withValues(alpha: 0.22),
-                            child: episodes.isEmpty
-                                ? const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 26),
-                                    child: EmptyBlock(
-                                      message: 'No episodes found for this season.',
-                                      icon: Icons.video_library_outlined,
-                                    ),
-                                  )
-                                : Padding(
-                                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                                    child: Column(
-                                      children: [
-                                        for (final episode in episodes)
-                                          _EpisodeTile(
-                                            episode: episode,
-                                            progress: _progress[ContentRepository.episodeProgressId(
-                                                series.seriesId, episode.streamId)],
-                                            onTap: () => _play(episode, series),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 320,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(22),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: _details(context, series, info, episodes, compact: false),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            color: Colors.black.withValues(alpha: 0.22),
-                            child: episodes.isEmpty
-                                ? const EmptyBlock(
-                                    message: 'No episodes found for this season.',
-                                    icon: Icons.video_library_outlined,
-                                  )
-                                : ListView.builder(
-                                    padding: const EdgeInsets.all(16),
-                                    itemCount: episodes.length,
-                                    itemBuilder: (context, index) {
-                                      final episode = episodes[index];
-                                      return _EpisodeTile(
-                                        episode: episode,
-                                        progress: _progress[ContentRepository.episodeProgressId(
-                                            series.seriesId, episode.streamId)],
-                                        onTap: () => _play(episode, series),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  : _page(context),
             ),
           ],
         ),
@@ -325,304 +246,228 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     );
   }
 
-  /// Cover, title, season picker, actions and metadata.
-  ///
-  /// One column on the desktop, where it sits beside the episode list; the top
-  /// of the page on a phone, where there is no room to sit beside anything.
-  List<Widget> _details(
-    BuildContext context,
-    Series series,
-    SeriesInfo? info,
-    List<Episode> episodes, {
-    required bool compact,
-  }) {
-    final palette = context.palette;
-    return <Widget>[
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: compact ? 108 : 116,
-            child: AspectRatio(
-              aspectRatio: 2 / 3,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: SmartImage(
-                      path: series.cover,
-                      fallbackText: series.name,
-                      showBorder: true,
-                      borderRadius: 8,
-                    ),
+  /// The picture with what to press, the seasons, and the chosen one's episodes.
+  Widget _page(BuildContext context) {
+    final compact = WindowClass.of(context).isCompact;
+    final inset = pageInset(context);
+    final info = _info;
+    final series = info?.series ?? widget.series;
+    final seasons = info?.seasons ?? const <int>[];
+    final episodes = info?.episodes[_season] ?? const <Episode>[];
+    final latest = _latest(info, series.seriesId);
+    final next = latest?.$1 ?? episodes.firstOrNull;
+    final height = compact ? 50.0 : 46.0;
+    final trailer = series.youtubeTrailer.isEmpty
+        ? null
+        : PillButton(
+            label: 'Watch trailer',
+            height: height,
+            onPressed: () => _openTrailer(series.youtubeTrailer),
+          );
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: HeroPanel(
+            compact: compact,
+            title: series.name,
+            image: series.cover,
+            backdrop: firstBackdrop(series.backdropPath),
+            details: [
+              FactLine([
+                ?yearOf(series.releaseDate),
+                if (seasons.length > 1) '${seasons.length} seasons',
+                if (series.rating5Based > 0) 'rated ${series.rating5Based.toStringAsFixed(1)}',
+              ]),
+              if (series.genre.isNotEmpty) FactLine([series.genre], quiet: true),
+              if (latest case (_, final progress)) HeroProgress(progress: progress),
+            ],
+            actions: [
+              PillButton(
+                primary: true,
+                height: height,
+                icon: Icons.play_arrow_rounded,
+                label: latest == null
+                    ? 'Play first episode'
+                    : 'Resume S${latest.$1.season} E${latest.$1.episodeNum}',
+                onPressed: next == null ? null : () => _play(next, series),
+              ),
+              if (!compact) ?trailer,
+              FavouriteButton(on: _favorite, size: height, onPressed: _toggleFavorite),
+            ],
+          ),
+        ),
+        if (series.plot.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+            sliver: SliverToBoxAdapter(
+              child: Align(alignment: Alignment.centerLeft, child: PlotText(series.plot)),
+            ),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(inset, 24, inset, 12),
+          sliver: const SliverToBoxAdapter(child: SectionTitle('Episodes')),
+        ),
+        if (seasons.length > 1)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  itemCount: seasons.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, index) => PillChip(
+                    label: 'Season ${seasons[index]}',
+                    selected: seasons[index] == _season,
+                    onTap: () => setState(() => _season = seasons[index]),
                   ),
-                  if (compact)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: GestureDetector(
-                        onTap: _toggleFavorite,
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            _favorite ? Icons.favorite : Icons.favorite_border,
-                            size: 17,
-                            color: _favorite ? AppColors.red : Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
+        if (episodes.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 26),
+              child: EmptyBlock(
+                message: 'No episodes found for this season.',
+                icon: Icons.video_library_outlined,
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            sliver: SliverList.separated(
+              itemCount: episodes.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, index) {
+                final episode = episodes[index];
+                return _EpisodeTile(
+                  episode: episode,
+                  compact: compact,
+                  progress: _progress[
+                      ContentRepository.episodeProgressId(series.seriesId, episode.streamId)],
+                  onTap: () => _play(episode, series),
+                );
+              },
+            ),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(inset, 20, inset, 28),
+          sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  series.name,
-                  style: TextStyle(
-                    color: palette.accent,
-                    fontSize: compact ? 22 : 17,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-                if (compact && series.genre.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    series.genre,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                if (series.rating5Based > 0)
-                  Row(
-                    children: [
-                      Icon(Icons.star, size: 13, color: palette.accent),
-                      const SizedBox(width: 4),
-                      Text(
-                        series.rating5Based.toStringAsFixed(1),
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                if (series.releaseDate.isNotEmpty)
-                  Text(
-                    series.releaseDate,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    if (info != null && info.seasons.isNotEmpty)
-                      Expanded(
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<int>(
-                            value: _season,
-                            dropdownColor: palette.panelAlt,
-                            isDense: true,
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              color: AppColors.textPrimary,
-                              fontSize: 12.5,
-                            ),
-                            items: [
-                              for (final s in info.seasons)
-                                DropdownMenuItem(
-                                  value: s,
-                                  child: Text('Season $s'),
-                                ),
-                            ],
-                            onChanged: (value) =>
-                                setState(() => _season = value),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                if (series.cast.isNotEmpty) InfoRow(label: 'Cast', value: series.cast),
+                if (compact && trailer != null) ...[const SizedBox(height: 10), trailer],
               ],
             ),
           ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      if (compact)
-        SizedBox(
-          width: double.infinity,
-          child: AccentButton(
-            label: 'Play first episode',
-            icon: Icons.play_arrow,
-            large: true,
-            onPressed: episodes.isEmpty
-                ? null
-                : () => _play(episodes.first, series),
-          ),
-        )
-      else
-        Row(
-          children: [
-            Expanded(
-              child: AccentButton(
-                label: 'Play first episode',
-                icon: Icons.play_arrow,
-                onPressed: episodes.isEmpty
-                    ? null
-                    : () => _play(episodes.first, series),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: _toggleFavorite,
-              tooltip: _favorite
-                  ? 'Remove from favourites'
-                  : 'Add to favourites',
-              icon: Icon(
-                _favorite ? Icons.favorite : Icons.favorite_border,
-                color: _favorite ? AppColors.red : AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      if (series.plot.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        Text(
-          'PLOT',
-          style: TextStyle(
-            color: palette.accent,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          series.plot,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 12.5,
-            height: 1.5,
-          ),
         ),
       ],
-      if (series.genre.isNotEmpty && !compact) ...[
-        const SizedBox(height: 12),
-        InfoRow(label: 'Genre', value: series.genre),
-      ],
-      if (series.cast.isNotEmpty) InfoRow(label: 'Cast', value: series.cast),
-      if (series.youtubeTrailer.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        OutlineButtonX(
-          label: 'Watch trailer',
-          icon: Icons.ondemand_video,
-          onPressed: () => _openTrailer(series.youtubeTrailer),
-        ),
-      ],
-    ];
+    );
   }
 }
 
-class _EpisodeTile extends StatefulWidget {
-  const _EpisodeTile({required this.episode, required this.onTap, this.progress});
+class _EpisodeTile extends StatelessWidget {
+  const _EpisodeTile({
+    required this.episode,
+    required this.compact,
+    required this.onTap,
+    this.progress,
+  });
 
   final Episode episode;
+  final bool compact;
   final VoidCallback onTap;
   final WatchProgress? progress;
 
   @override
-  State<_EpisodeTile> createState() => _EpisodeTileState();
-}
-
-class _EpisodeTileState extends State<_EpisodeTile> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final episode = widget.episode;
-    final progress = widget.progress;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.28),
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: _hovered ? palette.accent.withValues(alpha: 0.6) : AppColors.divider),
-          ),
+    final progress = this.progress;
+    final name = episode.title.isEmpty ? 'Episode ${episode.episodeNum}' : episode.title;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: palette.surfaceRaised,
           child: Row(
             children: [
               SizedBox(
-                width: 96,
+                width: compact ? 128 : 160,
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: SmartImage(
                     path: episode.image,
                     fallbackText: '${episode.episodeNum}',
-                    borderRadius: 4,
+                    borderRadius: 0,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${episode.episodeNum}. ${episode.title.isEmpty ? 'Episode ${episode.episodeNum}' : episode.title}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (progress != null) ...[
-                      const SizedBox(height: 5),
-                      LinearProgressIndicator(
-                        value: progress.percent,
-                        minHeight: 3,
-                        backgroundColor: Colors.white12,
-                        valueColor: AlwaysStoppedAnimation(palette.accent),
-                      ),
-                    ],
-                    if (episode.plot.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          episode.plot,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${episode.episodeNum}. $name',
+                        maxLines: compact ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                  ],
+                      if (!compact && episode.plot.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            episode.plot,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: palette.muted, fontSize: 14),
+                          ),
+                        ),
+                      if (compact && episode.duration.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            formatLength(episode.duration),
+                            style: TextStyle(color: palette.muted, fontSize: 13),
+                          ),
+                        ),
+                      if (progress != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: ProgressLine(value: progress.percent),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              if (episode.duration.isNotEmpty)
-                Text(
-                  episode.duration,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+              if (!compact && episode.duration.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: Text(
+                    formatLength(episode.duration),
+                    style: TextStyle(color: palette.muted, fontSize: 14),
+                  ),
                 ),
-              const SizedBox(width: 8),
-              Icon(Icons.play_circle_outline, color: palette.accent, size: 22),
             ],
           ),
         ),

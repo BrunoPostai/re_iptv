@@ -14,13 +14,12 @@ import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
 import '../../data/storage/app_storage.dart';
 import '../../widgets/common.dart';
-import '../../widgets/nav_tile.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/title_bar.dart';
 import '../playlist/playlist_screen.dart';
 import 'backup_dialog.dart';
 
-/// Application settings, presented as a grid of tiles like the original.
+/// Application settings, in groups: one column on a phone, two in a window.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -30,41 +29,16 @@ class SettingsScreen extends StatelessWidget {
     final features = config.features;
     final settings = context.watch<SettingsBloc>().state;
     final l10n = settings.l10n;
-    // A 210 pixel tile in a 26 pixel margin leaves a phone with a single column
-    // and a stripe of nothing beside it, so on a phone two tiles share the
-    // width, as they do on the desktop at its narrowest.
-    final compact = WindowClass.of(context).isCompact;
-    final palette = context.palette;
-    final tileWidth = compact
-        ? ((MediaQuery.sizeOf(context).width - 52 - 16) / 2).clamp(140.0, 210.0)
-        : 210.0;
 
-    /// The phone's grouped list: sections instead of a tile grid.
-    List<Widget> grouped() {
-      Widget section(String title, List<Widget> rows) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 18, bottom: 2),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: palette.accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ),
-              ...rows,
-            ],
-          );
+    List<Widget> groups() {
+      Widget section(String title, List<Widget> rows) =>
+          _SettingsGroup(title: title, rows: rows);
 
       Widget row(IconData icon, String label, VoidCallback onTap, {String? value}) =>
           _SettingsRow(icon: icon, label: label, value: value, onTap: onTap);
 
       return [
-        section('ACCOUNT', [
+        section('Account', [
           if (features.userAccount)
             row(Icons.account_box_outlined, l10n.t('user_account'), () => _showAccount(context)),
           row(
@@ -75,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ]),
-        section('APPEARANCE', [
+        section('Appearance', [
           if (features.themes)
             row(Icons.palette_outlined, l10n.t('change_theme'), () => _showThemes(context),
                 value: settings.theme.name),
@@ -83,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
             row(Icons.translate, l10n.t('change_language'), () => _showLanguages(context),
                 value: settings.l10n.name),
         ]),
-        section('PLAYBACK', [
+        section('Playback', [
           if (features.streamFormat)
             row(Icons.settings_input_component, l10n.t('stream_format'),
                 () => _showStreamFormat(context),
@@ -96,11 +70,11 @@ class SettingsScreen extends StatelessWidget {
               value: '${settings.volume.round()}%'),
         ]),
         if (features.parentalControl)
-          section('SECURITY', [
+          section('Security', [
             row(Icons.lock_outline, l10n.t('parental_control'), () => _showParental(context),
                 value: settings.pin.isEmpty ? 'Disabled' : 'PIN set'),
           ]),
-        section('CONTENT', [
+        section('Categories', [
           row(Icons.visibility_off_outlined, l10n.t('hide_live_categories'),
               () => _showHideCategories(context, ContentKind.live)),
           row(Icons.visibility_off_outlined, l10n.t('hide_movie_categories'),
@@ -108,7 +82,7 @@ class SettingsScreen extends StatelessWidget {
           row(Icons.visibility_off_outlined, l10n.t('hide_series_categories'),
               () => _showHideCategories(context, ContentKind.series)),
         ]),
-        section('MAINTENANCE', [
+        section('This app', [
           row(Icons.save_alt, l10n.t('backup_restore'), () => showBackupDialog(context)),
           row(Icons.cleaning_services_outlined, l10n.t('clear_cache'), () => _clearCache(context)),
           row(Icons.info_outline, l10n.t('about'), () => _showAbout(context)),
@@ -127,150 +101,15 @@ class SettingsScreen extends StatelessWidget {
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(26, 20, 26, 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ScreenHeading(title: l10n.t('settings'), subtitle: config.branding.appName),
-                    const SizedBox(height: 22),
-                    if (compact)
-                      ...grouped()
-                    else
-                      Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
-                      children: [
-                        if (features.userAccount)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('user_account'),
-                            icon: Icons.account_box_outlined,
-                            onTap: () => _showAccount(context),
-                          ),
-                        if (features.themes)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('change_theme'),
-                            icon: Icons.palette_outlined,
-                            value: settings.theme.name,
-                            onTap: () => _showThemes(context),
-                          ),
-                        if (features.languages)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('change_language'),
-                            icon: Icons.translate,
-                            value: settings.l10n.name,
-                            onTap: () => _showLanguages(context),
-                          ),
-                        if (features.streamFormat)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('stream_format'),
-                            icon: Icons.settings_input_component,
-                            value: _streamFormatLabel(settings.streamFormat),
-                            onTap: () => _showStreamFormat(context),
-                          ),
-                        if (features.subtitleSettings)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('subtitle_settings'),
-                            icon: Icons.subtitles_outlined,
-                            value: '${settings.subtitleSize} pt',
-                            onTap: () => _showSubtitleSettings(context),
-                          ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('volume'),
-                          icon: Icons.volume_up_outlined,
-                          value: '${settings.volume.round()}%',
-                          onTap: () => _showVolume(context),
-                        ),
-                        if (features.parentalControl)
-                          _settingsTile(
-                            context,
-                            width: tileWidth,
-                            height: 128,
-                            label: l10n.t('parental_control'),
-                            icon: Icons.lock_outline,
-                            value: settings.pin.isEmpty ? 'Disabled' : 'PIN set',
-                            onTap: () => _showParental(context),
-                          ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('hide_live_categories'),
-                          icon: Icons.visibility_off_outlined,
-                          onTap: () => _showHideCategories(context, ContentKind.live),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('hide_movie_categories'),
-                          icon: Icons.visibility_off_outlined,
-                          onTap: () => _showHideCategories(context, ContentKind.movie),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('hide_series_categories'),
-                          icon: Icons.visibility_off_outlined,
-                          onTap: () => _showHideCategories(context, ContentKind.series),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('change_playlist'),
-                          icon: Icons.playlist_play,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const PlaylistScreen()),
-                          ),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('backup_restore'),
-                          icon: Icons.save_alt,
-                          onTap: () => showBackupDialog(context),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('clear_cache'),
-                          icon: Icons.cleaning_services_outlined,
-                          onTap: () => _clearCache(context),
-                        ),
-                        _settingsTile(
-                          context,
-                          width: tileWidth,
-                          height: 128,
-                          label: l10n.t('about'),
-                          icon: Icons.info_outline,
-                          onTap: () => _showAbout(context),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 26),
+                children: [
+                  ScreenHeader(heading: ScreenHeading(title: l10n.t('settings'))),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: pageInset(context)),
+                    child: _columns(context, groups()),
+                  ),
+                ],
               ),
             ),
           ],
@@ -279,19 +118,26 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _settingsTile(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required VoidCallback onTap,
-    required double width,
-    required double height,
-    String? value,
-  }) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: SettingsTile(label: label, icon: icon, value: value, onTap: onTap),
+  static Widget _columns(BuildContext context, List<Widget> groups) {
+    Widget column(Iterable<Widget> children) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [...children],
+        );
+    if (WindowClass.of(context).isCompact) return column(groups);
+    final half = (groups.length / 2).ceil();
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1060),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: column(groups.take(half))),
+            const SizedBox(width: 24),
+            Expanded(child: column(groups.skip(half))),
+          ],
+        ),
+      ),
     );
   }
 
@@ -311,7 +157,7 @@ class SettingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Change theme', style: TextStyle(fontSize: 16)),
+        title: const Text('Change theme'),
         content: SizedBox(
           width: fitWidth(context, 560, inset: 128),
           child: Wrap(
@@ -370,7 +216,7 @@ class SettingsScreen extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 theme.name,
-                                style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                               ),
                             ),
                           ],
@@ -400,7 +246,7 @@ class SettingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Change language', style: TextStyle(fontSize: 16)),
+        title: const Text('Change language'),
         content: SizedBox(
           width: fitWidth(context, 420, inset: 128),
           height: 380,
@@ -448,7 +294,7 @@ class SettingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Stream format', style: TextStyle(fontSize: 16)),
+        title: const Text('Stream format'),
         content: SizedBox(
           width: fitWidth(context, 420, inset: 128),
           child: Column(
@@ -468,7 +314,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   title: Text(
                     entry.value,
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+                    style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
                   ),
                   onTap: () => settings.add(StreamFormatChanged(entry.key)),
                 ),
@@ -494,7 +340,7 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, setState) {
           final size = settings.state.subtitleSize;
           return AlertDialog(
-            title: const Text('Subtitle settings', style: TextStyle(fontSize: 16)),
+            title: const Text('Subtitle settings'),
             content: SizedBox(
               width: fitWidth(context, 420, inset: 128),
               child: Column(
@@ -503,7 +349,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   const Text(
                     'Subtitle size',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                   Slider(
                     value: size.toDouble(),
@@ -557,7 +403,7 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, setState) {
           final volume = settings.state.volume.clamp(0.0, 100.0).toDouble();
           return AlertDialog(
-            title: const Text('Playback volume', style: TextStyle(fontSize: 16)),
+            title: const Text('Playback volume'),
             content: SizedBox(
               width: fitWidth(context, 420, inset: 128),
               child: Column(
@@ -567,7 +413,7 @@ class SettingsScreen extends StatelessWidget {
                   const Text(
                     'The volume a stream opens at, live or on demand. Changing it '
                     'while watching is what is remembered next time.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
                   _VolumeSlider(
@@ -615,7 +461,6 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, state) => AlertDialog(
           title: Text(
             'Hide ${kind == ContentKind.live ? 'live' : kind == ContentKind.movie ? 'movie' : 'series'} categories',
-            style: const TextStyle(fontSize: 16),
           ),
           content: SizedBox(
             width: fitWidth(context, 460, inset: 128),
@@ -623,7 +468,7 @@ class SettingsScreen extends StatelessWidget {
             child: categories.isEmpty
                 ? const Text(
                     'No categories found. Refresh the playlist first.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                   )
                 : ListView.builder(
                     itemCount: categories.length,
@@ -636,7 +481,7 @@ class SettingsScreen extends StatelessWidget {
                         activeColor: palette.accent,
                         title: Text(
                           category.name,
-                          style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+                          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
                         ),
                         onChanged: (_) => context
                             .read<SettingsBloc>()
@@ -681,7 +526,7 @@ class SettingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(config.branding.appName, style: const TextStyle(fontSize: 16)),
+        title: Text(config.branding.appName),
         content: SizedBox(
           width: fitWidth(context, 460, inset: 128),
           child: Column(
@@ -690,17 +535,17 @@ class SettingsScreen extends StatelessWidget {
             children: [
               Text(
                 config.branding.disclaimer,
-                style: const TextStyle(fontSize: 12, color: AppColors.textPrimary, height: 1.5),
+                style: const TextStyle(fontSize: 14, color: AppColors.textPrimary, height: 1.5),
               ),
               const SizedBox(height: 12),
               Text(
                 config.branding.noSellNotice,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
               SelectableText(
                 config.branding.website,
-                style: TextStyle(fontSize: 12, color: palette.accent),
+                style: TextStyle(fontSize: 14, color: palette.accent),
               ),
               const SizedBox(height: 12),
               // The `data\app.so` timestamp: the quickest way to tell whether the
@@ -726,7 +571,7 @@ class SettingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('User account', style: TextStyle(fontSize: 16)),
+        title: const Text('User account'),
         content: SizedBox(
           width: fitWidth(context, 420, inset: 128),
           child: Column(
@@ -766,7 +611,7 @@ class _VolumeSlider extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: const TextStyle(color: AppColors.textPrimary, fontSize: 12.5)),
+        Text(label, style: const TextStyle(color: AppColors.textPrimary, fontSize: 14)),
         Row(
           children: [
             Expanded(
@@ -801,7 +646,36 @@ class _VolumeSlider extends StatelessWidget {
   }
 }
 
-/// One grouped settings row on a phone: icon, label, current value, chevron.
+/// Settings that belong together, under their name.
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.title, required this.rows});
+
+  final String title;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(title),
+          const SizedBox(height: 10),
+          Material(
+            color: context.palette.surface,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: rows),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What can be set, and what it is set to.
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.icon,
@@ -817,27 +691,40 @@ class _SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return InkWell(
       onTap: onTap,
+      hoverColor: palette.surfaceRaised,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: AppColors.textMuted),
-            const SizedBox(width: 12),
+            Icon(icon, size: 21, color: palette.muted),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            if (value != null)
-              Text(
-                value!,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            if (value != null) ...[
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  value!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: palette.muted, fontSize: 14),
+                ),
               ),
+            ],
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+            Icon(Icons.chevron_right, size: 20, color: palette.muted),
           ],
         ),
       ),

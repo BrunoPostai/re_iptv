@@ -2,7 +2,7 @@
 
 ## The shelves layout
 
-Home, Live TV and the desktop's side menu are drawn from four colours that
+Every screen but the player is drawn from four colours that
 `AppPalette` derives from the theme's accent, or from its `tint` when it names one, so
 every theme has them:
 
@@ -18,7 +18,8 @@ progress. A channel card's band takes one of nine fixed colours by the channel's
 in the list (`ChannelCard.colorOf`). A theme with an empty `background` has no picture
 and is painted in `ground`.
 
-The rest of this page describes the original look, which the other screens still use.
+The rest of this page describes the original look. The player still uses it, and a few of
+its colours, such as `red` for errors, are used everywhere.
 
 The look of the original is simple enough to describe completely, which is why it
 could be reproduced without copying any asset: a dark photographic backdrop, a

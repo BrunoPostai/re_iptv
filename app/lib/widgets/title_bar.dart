@@ -72,7 +72,6 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
     // The status bar overlaps the body on mobile, so the bar grows by that much
     // and keeps its own content clear of it.
     final topInset = PlatformWindow.isMobile ? MediaQuery.paddingOf(context).top : 0.0;
-    final palette = context.palette;
     // Beside the desktop's side menu the bar is only the window's top edge: the
     // menu already carries the logo and is the way to every other screen.
     final inShell = ShellScope.of(context);
@@ -83,17 +82,6 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
       child: Container(
         height: 38 + topInset,
         padding: EdgeInsets.only(top: topInset),
-        // A tab of the phone's shell runs up under its bar in the same way.
-        decoration: inShell || widget.onMenu != null
-            ? null
-            : BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [palette.panel, palette.panelAlt],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                border: const Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
         child: Row(
           children: [
             const SizedBox(width: 8),

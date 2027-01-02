@@ -21,13 +21,39 @@ class ChannelCard extends StatefulWidget {
     this.locked = false,
     this.favorite = false,
     this.onToggleFavorite,
-  });
+    this.note,
+  }) : row = false;
+
+  /// The same card lying down, for the list a phone shows.
+  const ChannelCard.row({
+    super.key,
+    required this.channel,
+    required this.guide,
+    required this.onTap,
+    this.onLongPress,
+    this.selected = false,
+    this.locked = false,
+    this.favorite = false,
+    this.onToggleFavorite,
+    this.note,
+  }) : row = true;
 
   /// What a shelf or a grid gives one: the name's band, and the words under it.
   static double heightOf(BuildContext context) => 50 + textRoom(context, 84);
 
+  /// Without a guide there is less to say.
+  static double noteHeightOf(BuildContext context) => 50 + textRoom(context, 64);
+
+  static double rowHeightOf(BuildContext context) => textRoom(context, 78);
+
+  final bool row;
   final Channel channel;
-  final GuideLoader guide;
+
+  /// Where what is on comes from. Null where that is beside the point.
+  final GuideLoader? guide;
+
+  /// Said instead of what is on.
+  final String? note;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final bool selected;
@@ -66,7 +92,7 @@ class _ChannelCardState extends State<ChannelCard> {
   @override
   void initState() {
     super.initState();
-    if (!widget.locked) widget.guide.want(widget.channel.streamId);
+    if (!widget.locked) widget.guide?.want(widget.channel.streamId);
     // What is on air, and how far through it is, moves on by itself.
     _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
@@ -80,14 +106,14 @@ class _ChannelCardState extends State<ChannelCard> {
         old.locked == widget.locked &&
         identical(old.guide, widget.guide);
     if (same) return;
-    if (!old.locked) old.guide.release(old.channel.streamId);
-    if (!widget.locked) widget.guide.want(widget.channel.streamId);
+    if (!old.locked) old.guide?.release(old.channel.streamId);
+    if (!widget.locked) widget.guide?.want(widget.channel.streamId);
   }
 
   @override
   void dispose() {
     _minute?.cancel();
-    if (!widget.locked) widget.guide.release(widget.channel.streamId);
+    if (!widget.locked) widget.guide?.release(widget.channel.streamId);
     super.dispose();
   }
 
@@ -111,28 +137,107 @@ class _ChannelCardState extends State<ChannelCard> {
               borderRadius: BorderRadius.circular(10),
               border: widget.selected ? Border.all(color: Colors.white, width: 3) : null,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(channel),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
-                    child: widget.locked
-                        ? _status(palette, 'Locked', 'Opens with your PIN', null)
-                        : ValueListenableBuilder(
-                            valueListenable: widget.guide.guide(channel.streamId),
-                            builder: (_, programs, __) => _onAir(palette, programs),
-                          ),
-                  ),
-                ),
-              ],
-            ),
+            child: widget.row ? _lying(palette, channel) : _standing(palette, channel),
           ),
         ),
       ),
     );
   }
+
+  Widget _standing(AppPalette palette, Channel channel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(channel),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
+              child: _said(palette, channel),
+            ),
+          ),
+        ],
+      );
+
+  Widget _lying(AppPalette palette, Channel channel) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: 68,
+            color: ChannelCard.colorOf(channel),
+            alignment: Alignment.center,
+            child: channel.icon.isEmpty
+                ? Text(
+                    channel.name.trim().isEmpty
+                        ? '?'
+                        : channel.name.trim().characters.first.toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  )
+                : SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: SmartImage(
+                      path: channel.icon,
+                      fit: BoxFit.contain,
+                      fallbackText: channel.name,
+                      borderRadius: 6,
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 9, 6, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    channel.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Expanded(child: _said(palette, channel)),
+                ],
+              ),
+            ),
+          ),
+          if (widget.locked)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Icon(Icons.lock_outline, size: 18, color: palette.muted),
+            ),
+          if (widget.onToggleFavorite != null) _heart(off: palette.muted),
+        ],
+      );
+
+  /// What the card says under the channel's name.
+  Widget _said(AppPalette palette, Channel channel) {
+    if (widget.locked) return _status(palette, 'Locked', 'Opens with your PIN', null);
+    final guide = widget.guide;
+    if (widget.note case final note?) return _status(palette, note, '', null);
+    if (guide == null) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: guide.guide(channel.streamId),
+      builder: (_, programs, __) => _onAir(palette, programs),
+    );
+  }
+
+  Widget _heart({required Color off}) => IconButton(
+        tooltip: widget.favorite ? 'Remove from favourites' : 'Add to favourites',
+        onPressed: widget.onToggleFavorite,
+        icon: Icon(
+          widget.favorite ? Icons.favorite : Icons.favorite_border,
+          size: 18,
+          color: widget.favorite ? Colors.white : off,
+        ),
+      );
 
   Widget _header(Channel channel) {
     final heart = widget.onToggleFavorite != null && (widget.favorite || _hovered);
@@ -169,16 +274,7 @@ class _ChannelCardState extends State<ChannelCard> {
             ),
           ),
           if (widget.locked) const Icon(Icons.lock_outline, size: 17, color: Colors.white),
-          if (heart)
-            IconButton(
-              tooltip: widget.favorite ? 'Remove from favourites' : 'Add to favourites',
-              onPressed: widget.onToggleFavorite,
-              icon: Icon(
-                widget.favorite ? Icons.favorite : Icons.favorite_border,
-                size: 18,
-                color: Colors.white,
-              ),
-            ),
+          if (heart) _heart(off: Colors.white),
         ],
       ),
     );
@@ -201,6 +297,36 @@ class _ChannelCardState extends State<ChannelCard> {
   }
 
   Widget _status(AppPalette palette, String title, String detail, double? progress) {
+    if (widget.row) {
+      // The name has its own line above, so these two share one.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: progress == null ? palette.muted : Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (progress != null) ...[
+                const SizedBox(width: 8),
+                Text(detail, style: TextStyle(color: palette.muted, fontSize: 13)),
+              ],
+            ],
+          ),
+          const Spacer(),
+          if (progress != null) ProgressLine(value: progress),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -210,13 +336,15 @@ class _ChannelCardState extends State<ChannelCard> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 2),
-        Text(
-          detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: palette.muted, fontSize: 13, fontWeight: FontWeight.w500),
-        ),
+        if (detail.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            detail,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: palette.muted, fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ],
         const Spacer(),
         if (progress != null) ProgressLine(value: progress),
       ],

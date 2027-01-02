@@ -397,19 +397,19 @@ class ContentBloc extends Bloc<ContentEvent, ContentState> {
     final rows = <CategoryRow>[
       CategoryRow(
         id: ContentState.continueCategoryId,
-        name: state.kind == ContentKind.live ? 'Recently Viewed' : 'Continue Watching',
+        name: state.kind == ContentKind.live ? 'Recently watched' : 'Continue watching',
         count: countFor(ContentState.continueCategoryId),
         pseudo: true,
       ),
       CategoryRow(
         id: ContentState.favoritesCategoryId,
-        name: 'Favorites',
+        name: 'Favourites',
         count: countFor(ContentState.favoritesCategoryId),
         pseudo: true,
       ),
       CategoryRow(
         id: ContentState.allCategoryId,
-        name: 'ALL',
+        name: 'All',
         count: countFor(ContentState.allCategoryId),
         pseudo: true,
       ),

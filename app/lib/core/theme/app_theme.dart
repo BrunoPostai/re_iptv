@@ -200,9 +200,8 @@ class AppTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: palette.panelAlt,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: AppColors.divider),
+          color: palette.surfaceRaised,
+          borderRadius: BorderRadius.circular(8),
         ),
         textStyle: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
       ),
@@ -212,30 +211,33 @@ class AppTheme {
         fillColor: Colors.black.withValues(alpha: 0.25),
         hintStyle: const TextStyle(color: AppColors.textMuted),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.divider),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.divider),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: accent),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: palette.panelAlt,
+        backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: AppColors.divider),
+        titleTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
         ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: palette.panelAlt,
+        color: palette.surfaceRaised,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
       ),
       splashFactory: InkRipple.splashFactory,

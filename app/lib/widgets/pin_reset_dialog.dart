@@ -103,7 +103,7 @@ class _LoginCheckDialogState extends State<_LoginCheckDialog> {
     final obstacle = _obstacle;
     return AlertDialog(
       scrollable: true,
-      title: const Text('Forgot PIN', style: TextStyle(fontSize: 16)),
+      title: const Text('Forgot PIN'),
       content: SizedBox(
         width: fitWidth(context, 380, inset: 128),
         child: Column(
@@ -114,7 +114,7 @@ class _LoginCheckDialogState extends State<_LoginCheckDialog> {
               obstacle ??
                   'Enter the login of every playlist in the app to choose a new PIN. '
                       'Your playlists, favourites and history are kept.',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             if (obstacle == null)
               for (final (index, playlist) in widget.playlists.indexed) ...[
@@ -127,12 +127,12 @@ class _LoginCheckDialogState extends State<_LoginCheckDialog> {
                   autocorrect: false,
                   enableSuggestions: false,
                   keyboardType: playlist.type == PlaylistType.xc ? null : TextInputType.url,
-                  style: const TextStyle(fontSize: 12.5),
+                  style: const TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: playlist.type == PlaylistType.xc
                         ? 'Password of "${playlist.name}"'
                         : 'Full address of "${playlist.name}"',
-                    labelStyle: const TextStyle(fontSize: 12),
+                    labelStyle: const TextStyle(fontSize: 14),
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
@@ -142,7 +142,7 @@ class _LoginCheckDialogState extends State<_LoginCheckDialog> {
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
                   'That does not match what is saved.',
-                  style: TextStyle(color: AppColors.red, fontSize: 12),
+                  style: TextStyle(color: AppColors.red, fontSize: 14),
                 ),
               ),
           ],

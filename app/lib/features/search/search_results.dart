@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/platform/window_class.dart';
 import '../../data/models/models.dart';
+import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
-import '../../widgets/smart_image.dart';
+import '../../widgets/media_grid.dart';
+import '../../widgets/shelf.dart';
+import '../live/guide_loader.dart';
 
-/// Results grouped by kind, in one scroll.
+/// What was found, a shelf for each kind.
 class SearchResults extends StatelessWidget {
   const SearchResults({
     super.key,
@@ -15,6 +18,8 @@ class SearchResults extends StatelessWidget {
     required this.onChannel,
     required this.onMovie,
     required this.onSeries,
+    this.guide,
+    this.isHidden,
   });
 
   final List<Channel> channels;
@@ -23,6 +28,8 @@ class SearchResults extends StatelessWidget {
   final ValueChanged<Channel> onChannel;
   final ValueChanged<Movie> onMovie;
   final ValueChanged<Series> onSeries;
+  final GuideLoader? guide;
+  final bool Function(String categoryId)? isHidden;
 
   @override
   Widget build(BuildContext context) {
@@ -33,155 +40,72 @@ class SearchResults extends StatelessWidget {
       );
     }
 
+    final compact = WindowClass.of(context).isCompact;
+    final poster = PosterCard.widthIn(context);
+    Widget shelf(String title, int count, double width, double height, IndexedWidgetBuilder card) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Shelf(
+            title: '$title, $count found',
+            inset: pageInset(context),
+            gap: compact ? 12 : 14,
+            height: height,
+            itemCount: count,
+            itemBuilder: (context, index) =>
+                SizedBox(width: width, child: card(context, index)),
+          ),
+        );
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
         if (channels.isNotEmpty)
-          _section(
-            context,
-            'LIVE',
+          shelf(
+            'Live TV',
             channels.length,
-            [
-              for (final channel in channels)
-                _row(
-                  title: channel.name,
-                  subtitle: 'Channel ${channel.num}',
-                  image: channel.icon,
-                  square: true,
-                  onTap: () => onChannel(channel),
-                ),
-            ],
+            compact ? 208 : 232,
+            ChannelCard.heightOf(context),
+            (_, index) => ChannelCard(
+              key: ValueKey(channels[index].streamId),
+              channel: channels[index],
+              guide: guide,
+              locked: isHidden?.call(channels[index].categoryId) ?? false,
+              onTap: () => onChannel(channels[index]),
+            ),
           ),
         if (movies.isNotEmpty)
-          _section(
-            context,
-            'MOVIES',
+          shelf(
+            'Movies',
             movies.length,
-            [
-              for (final movie in movies)
-                _row(
-                  title: movie.name,
-                  subtitle: [
-                    if (movie.releaseDate.isNotEmpty) movie.releaseDate,
-                    if (movie.rating5Based > 0) '★ ${movie.rating5Based.toStringAsFixed(1)}',
-                  ].join(' · '),
-                  image: movie.icon,
-                  onTap: () => onMovie(movie),
-                ),
-            ],
+            poster,
+            PosterCard.heightFor(context, poster),
+            (_, index) => PosterCard(
+              title: movies[index].name,
+              image: movies[index].icon,
+              detail: PosterCard.detailOf(
+                movies[index].releaseDate,
+                movies[index].rating5Based,
+              ),
+              onTap: () => onMovie(movies[index]),
+            ),
           ),
         if (series.isNotEmpty)
-          _section(
-            context,
-            'SERIES',
+          shelf(
+            'Series',
             series.length,
-            [
-              for (final item in series)
-                _row(
-                  title: item.name,
-                  subtitle: [
-                    if (item.releaseDate.isNotEmpty) item.releaseDate,
-                    if (item.rating5Based > 0) '★ ${item.rating5Based.toStringAsFixed(1)}',
-                  ].join(' · '),
-                  image: item.cover,
-                  onTap: () => onSeries(item),
-                ),
-            ],
+            poster,
+            PosterCard.heightFor(context, poster),
+            (_, index) => PosterCard(
+              title: series[index].name,
+              image: series[index].cover,
+              detail: PosterCard.detailOf(
+                series[index].releaseDate,
+                series[index].rating5Based,
+              ),
+              onTap: () => onSeries(series[index]),
+            ),
           ),
       ],
-    );
-  }
-
-  Widget _section(
-    BuildContext context,
-    String label,
-    int count,
-    List<Widget> rows,
-  ) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 4),
-          child: Row(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: palette.accent,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-        ...rows,
-      ],
-    );
-  }
-
-  Widget _row({
-    required String title,
-    required String subtitle,
-    required String image,
-    required VoidCallback onTap,
-    bool square = false,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: square ? 42 : 44,
-              height: square ? 42 : 66,
-              child: SmartImage(
-                path: image,
-                fallbackText: title,
-                borderRadius: 4,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
-          ],
-        ),
-      ),
     );
   }
 }

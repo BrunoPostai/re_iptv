@@ -65,12 +65,13 @@ void main() {
       ),
     );
 
-    expect(find.text('LIVE'), findsOneWidget);
-    expect(find.text('MOVIES'), findsOneWidget);
-    expect(find.text('SERIES'), findsOneWidget);
+    expect(find.text('Live TV, 1 found'), findsOneWidget);
+    expect(find.text('Movies, 1 found'), findsOneWidget);
+    expect(find.text('Series, 1 found'), findsOneWidget);
     expect(find.text('A Voz de Deus'), findsOneWidget);
     expect(find.text('The Chosen'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('A Voz de Deus'));
     await tester.tap(find.text('A Voz de Deus'));
     expect(opened, 'movie');
   });

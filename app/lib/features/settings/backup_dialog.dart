@@ -53,7 +53,7 @@ Future<void> showBackupDialog(
   final create = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Backup & restore', style: TextStyle(fontSize: 16)),
+      title: const Text('Backup & restore'),
       content: SizedBox(
         width: fitWidth(context, 420, inset: 128),
         child: Column(
@@ -192,8 +192,8 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(icon, color: context.palette.accent),
-        title: Text(title, style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary)),
-        subtitle: Text(detail, style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+        title: Text(title, style: const TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+        subtitle: Text(detail, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
         onTap: onTap,
       );
 }
@@ -270,7 +270,7 @@ class _PasswordDialogState<T> extends State<_PasswordDialog<T>> {
       // Work under way is a second or so, and its result would have nowhere to go.
       canPop: !_busy,
       child: AlertDialog(
-        title: Text(widget.title, style: const TextStyle(fontSize: 16)),
+        title: Text(widget.title),
         content: SizedBox(
           width: fitWidth(context, 380, inset: 128),
           child: SingleChildScrollView(
@@ -280,7 +280,7 @@ class _PasswordDialogState<T> extends State<_PasswordDialog<T>> {
               children: [
                 Text(
                   widget.message,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
                 _field(_password, 'Password', autofocus: true, last: !widget.choosing),
@@ -290,7 +290,7 @@ class _PasswordDialogState<T> extends State<_PasswordDialog<T>> {
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 10),
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 14)),
                 ],
                 if (_busy) ...[
                   const SizedBox(height: 12),

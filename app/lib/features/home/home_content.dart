@@ -1,17 +1,14 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../core/platform/window_class.dart';
-import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
+import '../../widgets/hero_panel.dart';
+import '../../widgets/media_grid.dart';
 import '../../widgets/pill_button.dart';
 import '../../widgets/shelf.dart';
-import '../../widgets/smart_image.dart';
 import '../live/guide_loader.dart';
-import 'home_picks.dart';
 
 /// Home: one thing to carry on with, then shelves of channels, films and series.
 ///
@@ -88,17 +85,17 @@ class HomeContent extends StatelessWidget {
     final restMovies = movies.skip(heroMovie == null ? 0 : 1).take(20).toList();
     final restSeries = series.skip(heroSeries == null ? 0 : 1).take(20).toList();
     final inset = compact ? 16.0 : 36.0;
-    final poster = compact ? const Size(112, 168) : const Size(124, 186);
+    final poster = PosterCard.widthIn(context);
 
-    Widget posters(String title, int count, _Poster Function(int) card) => Padding(
+    Widget posters(String title, int count, PosterCard Function(int) card) => Padding(
           padding: const EdgeInsets.only(top: 20),
           child: Shelf(
             title: title,
             inset: inset,
             gap: compact ? 12 : 14,
-            height: poster.height + textRoom(context, 42),
+            height: PosterCard.heightFor(context, poster),
             itemCount: count,
-            itemBuilder: (_, index) => SizedBox(width: poster.width, child: card(index)),
+            itemBuilder: (_, index) => SizedBox(width: poster, child: card(index)),
           ),
         );
 
@@ -106,24 +103,30 @@ class HomeContent extends StatelessWidget {
       padding: EdgeInsets.only(bottom: compact ? 24 : 16),
       children: [
         if (hasHero)
-          _Hero(
+          HeroPanel(
             compact: compact,
             topInset: topInset,
+            lead: heroProgress == null ? null : 'Where you left off',
             title: heroProgress?.title ?? heroMovie?.name ?? heroSeries!.name,
             image: heroProgress?.image ?? heroMovie?.icon ?? heroSeries!.cover,
             backdrop: backdrop,
-            plot: plot,
-            progress: heroProgress,
-            onPlay: onPlay,
-            onOpen: () {
-              if (heroProgress != null) {
-                onProgress(heroProgress);
-              } else if (heroMovie != null) {
-                onMovie(heroMovie);
-              } else {
-                onSeries(heroSeries!);
-              }
-            },
+            details: [
+              if (!compact && plot.isNotEmpty) HeroPlot(plot),
+              if (heroProgress != null) HeroProgress(progress: heroProgress),
+            ],
+            actions: _heroActions(
+              compact: compact,
+              started: heroProgress != null,
+              onOpen: () {
+                if (heroProgress != null) {
+                  onProgress(heroProgress);
+                } else if (heroMovie != null) {
+                  onMovie(heroMovie);
+                } else {
+                  onSeries(heroSeries!);
+                }
+              },
+            ),
           )
         else
           SizedBox(height: topInset),
@@ -150,7 +153,7 @@ class HomeContent extends StatelessWidget {
           posters(
             'Continue watching',
             restProgress.length,
-            (i) => _Poster(
+            (i) => PosterCard(
               title: restProgress[i].title,
               image: restProgress[i].image,
               progress: restProgress[i].percent,
@@ -161,7 +164,7 @@ class HomeContent extends StatelessWidget {
           posters(
             moviesAreNew ? 'New in movies' : 'Movies',
             restMovies.length,
-            (i) => _Poster(
+            (i) => PosterCard(
               title: restMovies[i].name,
               image: restMovies[i].icon,
               onTap: () => onMovie(restMovies[i]),
@@ -171,7 +174,7 @@ class HomeContent extends StatelessWidget {
           posters(
             seriesAreNew ? 'New in series' : 'Series',
             restSeries.length,
-            (i) => _Poster(
+            (i) => PosterCard(
               title: restSeries[i].name,
               image: restSeries[i].cover,
               onTap: () => onSeries(restSeries[i]),
@@ -182,318 +185,39 @@ class HomeContent extends StatelessWidget {
       ],
     );
   }
-}
 
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.compact,
-    required this.topInset,
-    required this.title,
-    required this.image,
-    required this.backdrop,
-    required this.plot,
-    required this.progress,
-    required this.onPlay,
-    required this.onOpen,
-  });
-
-  final bool compact;
-  final double topInset;
-  final String title;
-  final String image;
-  final String backdrop;
-  final String plot;
-  final WatchProgress? progress;
-  final void Function({required bool resume})? onPlay;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) => compact ? _phone(context) : _window(context);
-
-  /// Lets [child] run out into the page instead of ending at an edge. A fade to
-  /// a colour would show against a theme that has a picture behind it.
-  static Widget _fade(Widget child, {required List<double> stops}) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: stops,
-        ).createShader(bounds),
-        child: child,
-      );
-
-  Widget _phone(BuildContext context) {
-    final palette = context.palette;
-    final wide = backdrop.isNotEmpty;
-    return SizedBox(
-      height: 420,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ExcludeSemantics(
-            child: _fade(
-              SmartImage(path: wide ? backdrop : image, fallbackText: title, borderRadius: 0),
-              stops: const [0, 0.35, 0.97],
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, palette.ground.withValues(alpha: 0.85)],
-                stops: const [0.3, 0.75],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 8,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ..._words(context, size: 40),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: _main(height: 50)),
-                    if (onPlay != null) ...[
-                      const SizedBox(width: 10),
-                      PillButton(label: 'Details', height: 50, onPressed: onOpen),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _window(BuildContext context) {
-    final palette = context.palette;
-    return SizedBox(
-      height: textRoom(context, 312) + topInset,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ExcludeSemantics(child: _fade(_scenery(), stops: const [0, 0.6, 1])),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  palette.ground.withValues(alpha: 0.94),
-                  palette.ground.withValues(alpha: 0.7),
-                  palette.ground.withValues(alpha: 0),
-                ],
-                stops: const [0, 0.36, 0.66],
-              ),
-            ),
-          ),
-          // The poster itself, whole, where there is no wide picture to look at.
-          if (backdrop.isEmpty && image.isNotEmpty)
-            Positioned(
-              right: 72,
-              top: topInset + 10,
-              bottom: 18,
-              child: ExcludeSemantics(
-                child: AspectRatio(
-                  aspectRatio: 2 / 3,
-                  child: SmartImage(path: image, fallbackText: title, borderRadius: 10),
-                ),
-              ),
-            ),
-          Positioned(
-            left: 36,
-            top: topInset,
-            bottom: 8,
-            width: 520,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // A long title is given the room a short one leaves empty.
-                ..._words(context, size: title.length > 22 ? 40 : 60),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(child: _main(height: 46)),
-                    if (onPlay != null) ...[
-                      if (progress != null) ...[
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: PillButton(
-                            label: 'From the start',
-                            onPressed: () => onPlay!(resume: false),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 10),
-                      Flexible(child: PillButton(label: 'Details', onPressed: onOpen)),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The provider's wide picture, or the poster blurred into a wash of its
-  /// colours: stretched over the width it would be a strip out of its middle.
-  Widget _scenery() {
-    if (backdrop.isNotEmpty) {
-      return SmartImage(path: backdrop, fallbackText: title, borderRadius: 0);
-    }
-    if (image.isEmpty) return const SizedBox.shrink();
-    return ClipRect(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-        child: SmartImage(path: image, fallbackText: title, borderRadius: 0),
-      ),
-    );
-  }
-
-  Widget _main({required double height}) {
+  List<Widget> _heroActions({
+    required bool compact,
+    required bool started,
+    required VoidCallback onOpen,
+  }) {
+    final height = compact ? 50.0 : 46.0;
     final play = onPlay;
-    return PillButton(
-      primary: true,
-      height: height,
-      icon: play == null ? null : Icons.play_arrow_rounded,
-      label: play == null
-          ? (progress == null ? 'See details' : 'Go to episodes')
-          : (progress == null ? 'Watch' : 'Resume'),
-      onPressed: play == null ? onOpen : () => play(resume: true),
-    );
-  }
-
-  List<Widget> _words(BuildContext context, {required double size}) {
-    final progress = this.progress;
+    if (play == null) {
+      return [
+        PillButton(
+          primary: true,
+          height: height,
+          label: started ? 'Go to episodes' : 'See details',
+          onPressed: onOpen,
+        ),
+      ];
+    }
     return [
-      if (progress != null) ...[
-        const Text(
-          'Where you left off',
-          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-      ],
-      Text(
-        title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size,
-          height: 1,
-          letterSpacing: -size * 0.02,
-          fontWeight: FontWeight.w900,
-        ),
+      PillButton(
+        primary: true,
+        height: height,
+        icon: Icons.play_arrow_rounded,
+        label: started ? 'Resume' : 'Watch',
+        onPressed: () => play(resume: true),
       ),
-      if (!compact && plot.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Text(
-          plot,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xFFE6DEEC),
-            fontSize: 15,
-            height: 1.45,
-            fontWeight: FontWeight.w500,
-          ),
+      if (started && !compact)
+        PillButton(
+          label: 'From the start',
+          height: height,
+          onPressed: () => play(resume: false),
         ),
-      ],
-      if (progress != null) ...[
-        const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Row(
-            children: [
-              Expanded(child: ProgressLine(value: progress.percent, height: 5)),
-              const SizedBox(width: 12),
-              Text(
-                timeLeft(progress),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      PillButton(label: 'Details', height: height, onPressed: onOpen),
     ];
-  }
-}
-
-class _Poster extends StatelessWidget {
-  const _Poster({
-    required this.title,
-    required this.image,
-    required this.onTap,
-    this.progress,
-  });
-
-  final String title;
-  final String image;
-  final VoidCallback onTap;
-  final double? progress;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    SmartImage(path: image, fallbackText: title, borderRadius: 8),
-                    if (progress != null)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 8,
-                        child: ProgressLine(value: progress!),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: textRoom(context, 42),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -10,6 +10,11 @@
 - **Live TV on Windows** is a wall of channel cards with the programme on now, beside
   the chosen channel's preview and schedule. On channels with catch-up, **Start over**
   plays the current programme from its beginning.
+- **Every other screen has the new look too.** Movies and Series show a row of posters
+  for each category, or one grid, and their pages open with a large picture. Live TV on
+  the phone lists what each channel is showing. Settings are in groups on Windows as
+  well.
+- A series' page has **Resume**, which plays the episode you were watching.
 - **Resume** and **From the start** on Home play a film without opening its page first.
 - A new theme, **Plum**. Choose it under Settings; the blue one is still the default.
 - **A new app icon** on Windows and Android: a white R with a play button in it, on
@@ -18,11 +23,13 @@
 ### Changed
 
 - Home no longer shows films and series from categories hidden behind the PIN.
+- Replay lists only programmes that have already started.
 
 ### Fixed
 
 - Live channels no longer turn up under **Continue watching**, and watching one no longer
   replaces the saved position of a film that has the same number.
+- Episodes keep their pictures, lengths and descriptions when a series is opened again.
 
 ## 1.0.6
 

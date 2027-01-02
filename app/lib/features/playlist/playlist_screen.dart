@@ -12,7 +12,9 @@ import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/storage/app_storage.dart';
+import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/title_bar.dart';
 import '../settings/backup_dialog.dart';
 
@@ -40,82 +42,67 @@ class PlaylistScreen extends StatelessWidget {
             ),
             Expanded(
               child: BlocBuilder<PlaylistBloc, PlaylistState>(
-                builder: (context, state) => Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-                      child: Row(
-                        children: [
-                          Expanded(child: ScreenHeading(title: settings.l10n.t('change_playlist'))),
-                          if (!compact)
-                            AccentButton(
-                              label: settings.l10n.t('add_playlist'),
-                              icon: Icons.add,
-                              onPressed: () => _addPlaylist(context),
-                            ),
-                        ],
+                builder: (context, state) {
+                  final add = PillButton(
+                    label: settings.l10n.t('add_playlist'),
+                    icon: Icons.add,
+                    primary: true,
+                    onPressed: () => _addPlaylist(context),
+                  );
+                  final list = [
+                    if (state.playlists.isEmpty)
+                      _NoPlaylists(restoreLabel: settings.l10n.t('restore_backup'))
+                    else
+                      for (final playlist in state.playlists)
+                        _PlaylistRow(
+                          playlist: playlist,
+                          active: playlist.id == state.active?.id,
+                          onSelect: () =>
+                              context.read<PlaylistBloc>().add(PlaylistSelected(playlist.id)),
+                          onRemove: () => _removePlaylist(context, playlist),
+                        ),
+                  ];
+                  final inset = pageInset(context);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ScreenHeader(
+                        heading: ScreenHeading(title: settings.l10n.t('change_playlist')),
+                        controls: compact ? const [] : [add],
                       ),
-                    ),
-                    Expanded(
-                      // The account panel is 360 pixels wide, which on a phone
-                      // is the whole screen and leaves the playlist list a
-                      // stripe: compact puts the panel under the list instead
-                      // of beside it.
-                      child: compact
-                          ? SingleChildScrollView(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
+                      Expanded(
+                        child: compact
+                            ? ListView(
+                                padding: EdgeInsets.fromLTRB(inset, 12, inset, 24),
+                                children: [
+                                  ...list,
+                                  add,
+                                  const SizedBox(height: 20),
+                                  _AccountPanel(state: state),
+                                ],
+                              )
+                            : Row(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  if (state.playlists.isEmpty)
-                                    _NoPlaylists(restoreLabel: settings.l10n.t('restore_backup'))
-                                  else
-                                    for (final playlist in state.playlists)
-                                      _PlaylistRadioRow(
-                                        playlist: playlist,
-                                        active: playlist.id == state.active?.id,
-                                        onSelect: () => context
-                                            .read<PlaylistBloc>()
-                                            .add(PlaylistSelected(playlist.id)),
-                                        onRemove: () => _removePlaylist(context, playlist),
-                                      ),
-                                  _AddPlaylistRow(
-                                    label: settings.l10n.t('add_playlist'),
-                                    onTap: () => _addPlaylist(context),
+                                  Expanded(
+                                    child: ListView(
+                                      padding: EdgeInsets.fromLTRB(inset, 18, 20, 24),
+                                      children: list,
+                                    ),
                                   ),
-                                  const SizedBox(height: 16),
-                                  _AccountPanel(state: state, compact: true),
+                                  SizedBox(
+                                    width: 380,
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.fromLTRB(0, 18, 20, 24),
+                                      child: _AccountPanel(state: state),
+                                    ),
+                                  ),
                                 ],
                               ),
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child: state.playlists.isEmpty
-                                      ? _NoPlaylists(restoreLabel: settings.l10n.t('restore_backup'))
-                                      : ListView.builder(
-                                          padding: const EdgeInsets.all(16),
-                                          itemCount: state.playlists.length,
-                                          itemBuilder: (context, index) {
-                                            final playlist = state.playlists[index];
-                                            return _PlaylistCard(
-                                              playlist: playlist,
-                                              active: playlist.id == state.active?.id,
-                                              onSelect: () => context
-                                                  .read<PlaylistBloc>()
-                                                  .add(PlaylistSelected(playlist.id)),
-                                              onRemove: () => _removePlaylist(context, playlist),
-                                            );
-                                          },
-                                        ),
-                                ),
-                                _AccountPanel(state: state),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -174,9 +161,9 @@ class _NoPlaylists extends StatelessWidget {
   }
 }
 
-/// A playlist as a radio row: the active one is filled, the rest select on tap.
-class _PlaylistRadioRow extends StatelessWidget {
-  const _PlaylistRadioRow({
+/// A playlist, edged in white while it is the one in use.
+class _PlaylistRow extends StatelessWidget {
+  const _PlaylistRow({
     required this.playlist,
     required this.active,
     required this.onSelect,
@@ -191,241 +178,65 @@ class _PlaylistRadioRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return InkWell(
-      onTap: onSelect,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: active
-              ? palette.accent.withValues(alpha: 0.12)
-              : Colors.black.withValues(alpha: 0.2),
-          border: Border.all(color: active ? palette.accent : AppColors.divider),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: active ? palette.accent : AppColors.textMuted,
-                  width: 1.2,
-                ),
-              ),
-              child: active
-                  ? Center(
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: palette.accent,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final quiet = TextStyle(color: palette.muted, fontSize: 14);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        button: true,
+        selected: active,
+        child: Material(
+          color: palette.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: active ? const BorderSide(color: Colors.white, width: 3) : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onSelect,
+            hoverColor: palette.surfaceRaised,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+              child: Row(
                 children: [
-                  Text(
-                    playlist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          playlist.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          playlist.displayAccount,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: quiet,
+                        ),
+                        Text(
+                          [
+                            playlist.type == PlaylistType.xc ? 'Xtream Codes' : 'M3U playlist',
+                            if (active) 'in use',
+                          ].join(', '),
+                          style: quiet,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${playlist.type == PlaylistType.xc ? 'Xtream' : 'M3U'}${active ? ' · active' : ''}',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                  IconButton(
+                    tooltip: 'Remove playlist',
+                    onPressed: onRemove,
+                    icon: Icon(Icons.delete_outline, size: 21, color: palette.muted),
                   ),
                 ],
               ),
             ),
-            PopupMenuButton<String>(
-              tooltip: 'Playlist actions',
-              icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textMuted),
-              iconSize: 18,
-              onSelected: (value) {
-                if (value == 'remove') onRemove();
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'remove', child: Text('Remove playlist')),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The add control as a row under the playlists.
-class _AddPlaylistRow extends StatelessWidget {
-  const _AddPlaylistRow({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(top: 2),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.15),
-          border: Border.all(color: AppColors.divider),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add, size: 18, color: palette.accent),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaylistCard extends StatefulWidget {
-  const _PlaylistCard({
-    required this.playlist,
-    required this.active,
-    required this.onSelect,
-    required this.onRemove,
-  });
-
-  final Playlist playlist;
-  final bool active;
-  final VoidCallback onSelect;
-  final VoidCallback onRemove;
-
-  @override
-  State<_PlaylistCard> createState() => _PlaylistCardState();
-}
-
-class _PlaylistCardState extends State<_PlaylistCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final playlist = widget.playlist;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onSelect,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: widget.active
-                ? palette.accent.withValues(alpha: 0.3)
-                : Colors.black.withValues(alpha: 0.28),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: widget.active
-                  ? palette.accent
-                  : (_hovered ? Colors.white24 : AppColors.divider),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: palette.accentDeep,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(
-                  playlist.type == PlaylistType.xc ? Icons.dns_outlined : Icons.list_alt,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            playlist.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (widget.active)
-                          Container(
-                            margin: const EdgeInsets.only(left: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: palette.accent.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Text(
-                              'ACTIVE',
-                              style: TextStyle(
-                                color: palette.accent,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      playlist.displayAccount,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-                    ),
-                    Text(
-                      playlist.type == PlaylistType.xc ? 'Xtream Codes' : 'M3U playlist',
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Remove playlist',
-                onPressed: widget.onRemove,
-                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.textMuted),
-              ),
-            ],
           ),
         ),
       ),
@@ -434,52 +245,31 @@ class _PlaylistCardState extends State<_PlaylistCard> {
 }
 
 class _AccountPanel extends StatelessWidget {
-  const _AccountPanel({required this.state, this.compact = false});
+  const _AccountPanel({required this.state});
 
   final PlaylistState state;
-
-  /// Drawn under the playlist list rather than beside it, at the width the
-  /// screen gives it.
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final storage = getIt<AppStorage>();
-    final settings = context.watch<SettingsBloc>().state;
     final auth = state.auth;
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-            Text(
-              'DEVICE',
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
+            const SectionTitle('This device'),
             const SizedBox(height: 10),
             InfoRow(label: 'Mac Address', value: storage.macAddress),
             InfoRow(label: 'Device Key', value: storage.deviceKey, color: palette.accent),
             InfoRow(label: 'Device Id', value: storage.deviceId),
-            const Divider(height: 30, color: AppColors.divider),
-            Text(
-              'ACCOUNT',
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
+            const SizedBox(height: 24),
+            const SectionTitle('Account'),
             const SizedBox(height: 10),
             if (state.active == null)
               const Text(
                 'No active playlist.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
               )
             else ...[
               InfoRow(label: 'Playlist', value: state.active!.name),
@@ -498,88 +288,69 @@ class _AccountPanel extends StatelessWidget {
                     'Last refresh failed: ${state.error}',
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.red, fontSize: 11.5),
+                    style: const TextStyle(color: AppColors.red, fontSize: 13),
                   ),
                 ),
               if (auth?.isTrial == true)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
-                    'TRIAL ACCOUNT',
-                    style: TextStyle(color: palette.accentBright, fontSize: 11, fontWeight: FontWeight.bold),
+                    'Trial account',
+                    style: TextStyle(color: palette.accentBright, fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                 ),
             ],
-            const Divider(height: 30, color: AppColors.divider),
-            Row(
-              children: [
-                Expanded(
-                  child: AccentButton(
-                    label: state.syncing ? 'Refreshing...' : 'Refresh content',
-                    icon: Icons.refresh,
-                    onPressed: state.syncing
-                        ? null
-                        : () => context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true)),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: PillButton(
+                label: state.syncing ? 'Refreshing...' : 'Refresh content',
+                icon: Icons.refresh,
+                onPressed: state.syncing
+                    ? null
+                    : () => context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true)),
+              ),
             ),
             const SizedBox(height: 10),
-            OutlineButtonX(
-              label: 'Clear cached content',
-              icon: Icons.cleaning_services_outlined,
-              onPressed: state.active == null
-                  ? null
-                  : () async {
-                      final playlist = state.active!;
-                      final ok = await confirmDialog(
-                        context,
-                        title: 'Clear cache',
-                        message: 'Delete the cached channels, movies and series for '
-                            '"${playlist.name}"? They will be downloaded again on the next refresh. '
-                            'Favourites, watch history and resume positions are kept.',
-                      );
-                      if (!ok || !context.mounted) return;
-                      await getIt<ContentRepository>().clearCatalogue(playlist);
-                      if (context.mounted) {
-                        context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true));
-                      }
-                    },
+            SizedBox(
+              width: double.infinity,
+              child: PillButton(
+                label: 'Clear cached content',
+                icon: Icons.cleaning_services_outlined,
+                onPressed: state.active == null
+                    ? null
+                    : () async {
+                        final playlist = state.active!;
+                        final ok = await confirmDialog(
+                          context,
+                          title: 'Clear cache',
+                          message: 'Delete the cached channels, movies and series for '
+                              '"${playlist.name}"? They will be downloaded again on the next refresh. '
+                              'Favourites, watch history and resume positions are kept.',
+                        );
+                        if (!ok || !context.mounted) return;
+                        await getIt<ContentRepository>().clearCatalogue(playlist);
+                        if (context.mounted) {
+                          context.read<PlaylistBloc>().add(const PlaylistsSynced(force: true));
+                        }
+                      },
+              ),
             ),
             const SizedBox(height: 20),
             Text(
               getIt<AppConfig>().branding.disclaimer,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5, height: 1.4),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Disconnect all playlists  ·  ${settings.l10n.t('profile_settings')}',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
             ),
       ],
     );
 
-    if (compact) {
-      // The page already scrolls, so the panel comes as a plain block with a
-      // rule above it rather than a second scroll view inside the first.
-      return Container(
-        decoration: BoxDecoration(
-          color: palette.sidebar,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.divider),
-        ),
-        padding: const EdgeInsets.all(18),
-        child: body,
-      );
-    }
-
     return Container(
-      width: 360,
       decoration: BoxDecoration(
-        color: palette.sidebar,
-        border: Border(left: BorderSide(color: AppColors.divider)),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: SingleChildScrollView(padding: const EdgeInsets.all(18), child: body),
+      padding: const EdgeInsets.all(20),
+      child: body,
     );
   }
 }
@@ -643,7 +414,7 @@ class _AddPlaylistDialogState extends State<AddPlaylistDialog> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return AlertDialog(
-      title: const Text('Add playlist', style: TextStyle(fontSize: 16)),
+      title: const Text('Add playlist'),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -655,7 +426,6 @@ class _AddPlaylistDialogState extends State<AddPlaylistDialog> {
                   Expanded(
                     child: _TypeChip(
                       label: 'Xtream Codes',
-                      icon: Icons.dns_outlined,
                       selected: _type == PlaylistType.xc,
                       onTap: () => setState(() => _type = PlaylistType.xc),
                     ),
@@ -664,7 +434,6 @@ class _AddPlaylistDialogState extends State<AddPlaylistDialog> {
                   Expanded(
                     child: _TypeChip(
                       label: 'M3U / M3U8',
-                      icon: Icons.list_alt,
                       selected: _type == PlaylistType.m3u,
                       onTap: () => setState(() => _type = PlaylistType.m3u),
                     ),
@@ -691,14 +460,14 @@ class _AddPlaylistDialogState extends State<AddPlaylistDialog> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: AppColors.red, fontSize: 11.5),
+                    style: const TextStyle(color: AppColors.red, fontSize: 13),
                   ),
                 ),
               const Padding(
                 padding: EdgeInsets.only(top: 14),
                 child: Text(
                   'Credentials are stored only on this device and are never sent anywhere else.',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               ),
             ],
@@ -736,52 +505,20 @@ class _Field extends StatelessWidget {
     return TextField(
       controller: controller,
       obscureText: obscure,
-      style: const TextStyle(fontSize: 12.5),
-      decoration: InputDecoration(labelText: label, labelStyle: const TextStyle(fontSize: 12)),
+      style: const TextStyle(fontSize: 14),
+      decoration: InputDecoration(labelText: label, labelStyle: const TextStyle(fontSize: 14)),
     );
   }
 }
 
 class _TypeChip extends StatelessWidget {
-  const _TypeChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
+  const _TypeChip({required this.label, required this.selected, required this.onTap});
 
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? palette.accent.withValues(alpha: 0.45) : Colors.black.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: selected ? palette.accent : AppColors.divider),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: selected ? palette.accent : AppColors.textMuted),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : AppColors.textMuted,
-                fontSize: 12.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      SizedBox(height: 40, child: PillChip(label: label, selected: selected, outlined: !selected, onTap: onTap));
 }

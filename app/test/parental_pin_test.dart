@@ -24,6 +24,7 @@ import 'package:re_iptv/features/replay/replay_screen.dart';
 import 'package:re_iptv/features/search/search_screen.dart';
 import 'package:re_iptv/features/series/series_detail_screen.dart';
 import 'package:re_iptv/features/settings/settings_screen.dart';
+import 'package:re_iptv/widgets/pill_button.dart';
 import 'package:re_iptv/features/splash/splash_screen.dart';
 import 'package:re_iptv/widgets/refresh_failure_notice.dart';
 
@@ -180,7 +181,7 @@ void main() {
   testWidgets('catch-up on a hidden channel asks for the PIN', (tester) async {
     await open(tester, const ReplayScreen());
     await tap(tester, find.text('Locked channel'));
-    await tap(tester, find.textContaining(RegExp('Play|Watch')));
+    await tap(tester, find.widgetWithText(PillButton, 'Play'));
 
     expect(prompt, findsOneWidget);
   });
@@ -397,12 +398,12 @@ void main() {
 
     testWidgets('shows where the film was left', (tester) async {
       await open(tester, const MovieDetailScreen(movie: movie));
-      expect(find.text('Continue watching'), findsNothing);
+      expect(find.text('Resume'), findsNothing);
 
       await playAndReturn(tester, find.textContaining('Play'), half('7', 'movie'));
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Continue watching'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
     });
 
     testWidgets('shows where the episode was left', (tester) async {
@@ -412,7 +413,9 @@ void main() {
       await playAndReturn(tester, find.textContaining('Pilot'), half('3:9', 'episode'));
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      // At the top of the page, and on the episode itself.
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+      expect(find.textContaining('Resume'), findsOneWidget);
     });
   });
 

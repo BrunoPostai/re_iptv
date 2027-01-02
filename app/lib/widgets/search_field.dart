@@ -42,33 +42,45 @@ class _SearchFieldState extends State<SearchField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     // A null width fills whatever it is given, which is only meaningful inside a
     // bounded parent — a stacked header, never a Row.
     final field = TextField(
       controller: _controller,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
-      style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+      style: const TextStyle(fontSize: 14, color: Colors.white),
       decoration: InputDecoration(
         hintText: widget.hint,
-        prefixIcon: const Icon(Icons.search, size: 16, color: AppColors.textMuted),
+        fillColor: palette.surface,
+        border: _edge(Colors.transparent),
+        enabledBorder: _edge(Colors.transparent),
+        focusedBorder: _edge(Colors.white),
+        hintStyle: TextStyle(color: palette.muted, fontSize: 14),
+        prefixIcon: Icon(Icons.search, size: 19, color: palette.muted),
         suffixIcon: ValueListenableBuilder<TextEditingValue>(
           valueListenable: _controller,
           builder: (context, value, _) => value.text.isEmpty
               ? const SizedBox.shrink()
-              : GestureDetector(
-                  onTap: () {
+              : IconButton(
+                  tooltip: 'Clear',
+                  onPressed: () {
                     _controller.clear();
                     widget.onChanged('');
                   },
-                  child: const Icon(Icons.close, size: 15, color: AppColors.textMuted),
+                  icon: Icon(Icons.close, size: 18, color: palette.muted),
                 ),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       ),
     );
-    return SizedBox(width: widget.width, height: 34, child: field);
+    return SizedBox(width: widget.width, height: 40, child: field);
   }
+
+  static OutlineInputBorder _edge(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: color, width: 1.5),
+      );
 }
 
 /// Sort selector shown next to the search box on content screens.
@@ -90,24 +102,25 @@ class SortDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 40,
+      padding: const EdgeInsets.only(left: 16, right: 8),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.divider),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: options.containsKey(value) ? value : 'default',
-          dropdownColor: palette.panelAlt,
-          iconEnabledColor: AppColors.textMuted,
+          dropdownColor: palette.surfaceRaised,
+          borderRadius: BorderRadius.circular(12),
+          iconEnabledColor: palette.muted,
           isDense: true,
           // A dropdown takes this style as it is, without the theme's under it.
           style: const TextStyle(
             fontFamily: AppTheme.fontFamily,
-            color: AppColors.textPrimary,
-            fontSize: 12.5,
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
           ),
           items: [
             for (final entry in options.entries)

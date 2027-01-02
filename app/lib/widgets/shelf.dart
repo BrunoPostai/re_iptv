@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/platform/platform_window.dart';
+import '../core/theme/app_theme.dart';
 
 /// A titled row of cards that scrolls sideways.
 ///
@@ -16,6 +17,7 @@ class Shelf extends StatefulWidget {
     this.gap = 14,
     this.inset = 16,
     this.titleSize = 19,
+    this.onSeeAll,
   });
 
   final String title;
@@ -27,6 +29,9 @@ class Shelf extends StatefulWidget {
   /// Space before the first card and after the last; cards scroll through it.
   final double inset;
   final double titleSize;
+
+  /// Opens everything the shelf is a part of, when there is such a place.
+  final VoidCallback? onSeeAll;
 
   @override
   State<Shelf> createState() => _ShelfState();
@@ -91,6 +96,22 @@ class _ShelfState extends State<Shelf> {
                     ),
                   ),
                 ),
+                if (widget.onSeeAll != null)
+                  TextButton(
+                    onPressed: widget.onSeeAll,
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.palette.muted,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: const Text(
+                      'See all',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 if (arrows) ...[
                   _Arrow(
                     icon: Icons.chevron_left,

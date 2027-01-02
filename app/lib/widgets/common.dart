@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../core/platform/window_class.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
+import 'pill_button.dart';
+import 'shell_scope.dart';
 
 /// [preferred] pixels, or the room actually available, whichever is smaller.
 ///
@@ -146,60 +148,100 @@ class ScreenHeading extends StatelessWidget {
   }
 }
 
-/// A screen's heading, search box and controls, laid out for the width at hand.
+/// The space a page keeps at its left edge: the side its headings, shelves and
+/// grids line up on.
+double pageInset(BuildContext context) => switch (WindowClass.of(context)) {
+      WindowClass.expanded => 36,
+      _ => 16,
+    };
+
+/// A heading inside a page.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+      );
+}
+
+/// A screen's heading, search box, controls and categories.
 ///
-/// The desktop puts them on one line. A phone cannot: the search box alone is
-/// 250 of a 360 pixel screen, so there the controls ride with the heading and
-/// the search box takes the line below — the same arrangement the live screen
-/// arrived at by hand.
+/// A window puts all but the categories on one line. A phone cannot: there the
+/// controls ride with the heading and the search box takes the line below.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
     super.key,
     required this.heading,
-    required this.search,
+    this.search,
     this.controls = const [],
+    this.chips,
   });
 
   final Widget heading;
 
-  /// Built with a null width to fill the line on a phone, or a fixed one on the
-  /// desktop; [SearchField] takes both.
-  final Widget search;
+  /// Built with a null width to fill the line on a phone, or a fixed one in a
+  /// window; [SearchField] takes both.
+  final Widget? search;
 
-  /// Sort order, reload, filters — these stay beside the heading when stacked,
-  /// because they are pressed rather than read.
+  /// Sort order, reload: these stay beside the heading when stacked, because they
+  /// are pressed rather than read.
   final List<Widget> controls;
+
+  /// The categories. Runs to the edges of a phone, where it scrolls.
+  final Widget? chips;
 
   @override
   Widget build(BuildContext context) {
-    final compact = WindowClass.of(context).isCompact;
-    final padding = EdgeInsets.fromLTRB(compact ? 14 : 18, 14, compact ? 14 : 18, 10);
-
-    if (!compact) {
+    final inset = pageInset(context);
+    if (!WindowClass.of(context).isCompact) {
       return Padding(
-        padding: padding,
-        child: Row(
+        // The heading sits up beside the window buttons where there is nothing
+        // else on their line.
+        padding: EdgeInsets.fromLTRB(inset, ShellScope.of(context) ? 0 : 10, 20, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: heading),
-            search,
-            for (final control in controls) ...[const SizedBox(width: 10), control],
+            Row(
+              children: [
+                heading,
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (search != null) Flexible(child: search!),
+                      for (final control in controls) ...[const SizedBox(width: 8), control],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (chips != null) Padding(padding: const EdgeInsets.only(top: 16), child: chips),
           ],
         ),
       );
     }
     return Padding(
-      padding: padding,
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: heading),
-              for (final control in controls) ...[const SizedBox(width: 6), control],
-            ],
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Row(
+              children: [
+                Expanded(child: heading),
+                for (final control in controls) ...[const SizedBox(width: 4), control],
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          search,
+          if (search != null)
+            Padding(padding: EdgeInsets.fromLTRB(inset, 12, inset, 0), child: search),
+          if (chips != null) Padding(padding: const EdgeInsets.only(top: 12), child: chips),
         ],
       ),
     );
@@ -224,7 +266,7 @@ class LoadingBlock extends StatelessWidget {
           ),
           if (message != null) ...[
             const SizedBox(height: 14),
-            Text(message!, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            Text(message!, style: TextStyle(color: context.palette.muted, fontSize: 14)),
           ],
         ],
       ),
@@ -244,9 +286,16 @@ class EmptyBlock extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 42, color: AppColors.textMuted.withValues(alpha: 0.6)),
+          Icon(icon, size: 42, color: context.palette.muted.withValues(alpha: 0.6)),
           const SizedBox(height: 12),
-          Text(message, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.palette.muted, fontSize: 14),
+            ),
+          ),
         ],
       ),
     );
@@ -284,85 +333,10 @@ class ErrorBlock extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
-              AccentButton(label: 'Retry', icon: Icons.refresh, onPressed: onRetry),
+              PillButton(label: 'Retry', icon: Icons.refresh, primary: true, onPressed: onRetry),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class AccentButton extends StatelessWidget {
-  const AccentButton({
-    super.key,
-    required this.label,
-    this.icon,
-    this.onPressed,
-    this.color,
-    this.compact = false,
-    this.large = false,
-  });
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onPressed;
-
-  /// Defaults to the theme's accent.
-  final Color? color;
-  final bool compact;
-
-  /// A taller button with a larger label, for a page's primary action on a
-  /// phone.
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final fill = color ?? palette.accent;
-    // A pale accent — the gold theme is one — needs dark lettering to stay
-    // readable; a deep one, like the blue, needs white.
-    final ink = inkOn(fill);
-    return ElevatedButton.icon(
-      onPressed: onPressed,
-      icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: large ? 20 : 16),
-      label: Text(
-        label,
-        style: TextStyle(fontSize: large ? 16 : (compact ? 12 : 13)),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: fill,
-        foregroundColor: ink,
-        disabledBackgroundColor: fill.withValues(alpha: 0.35),
-        elevation: 0,
-        minimumSize: large ? const Size(0, 50) : null,
-        padding: large
-            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 14)
-            : EdgeInsets.symmetric(horizontal: compact ? 12 : 18, vertical: compact ? 8 : 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-    );
-  }
-}
-
-class OutlineButtonX extends StatelessWidget {
-  const OutlineButtonX({super.key, required this.label, this.icon, this.onPressed});
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 16),
-      label: Text(label, style: const TextStyle(fontSize: 13)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.textPrimary,
-        side: const BorderSide(color: AppColors.divider),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),
     );
   }
@@ -379,20 +353,20 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 150,
-            child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            width: 116,
+            child: Text(label, style: TextStyle(color: context.palette.muted, fontSize: 14)),
           ),
           Expanded(
             child: SelectableText(
               value,
               style: TextStyle(
-                color: color ?? AppColors.textPrimary,
-                fontSize: 12,
+                color: color ?? Colors.white,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -457,7 +431,7 @@ Future<bool> confirmDialog(
   final result = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 16)),
+      title: Text(title),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Text(message, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),

@@ -39,7 +39,7 @@ Future<bool> requestPin(
     builder: (context) => AlertDialog(
       // A phone on its side has little height left above the keyboard.
       scrollable: true,
-      title: Text(title, style: const TextStyle(fontSize: 16)),
+      title: Text(title),
       content: SizedBox(
         width: 260,
         child: Column(
@@ -65,7 +65,7 @@ Future<bool> requestPin(
               },
               child: const Text(
                 'Forgot PIN?',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
               ),
             ),
           ],
@@ -99,7 +99,7 @@ Future<String?> choosePin(BuildContext context, {String current = ''}) {
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Parental control', style: TextStyle(fontSize: 16)),
+      title: const Text('Parental control'),
       content: SizedBox(
         width: fitWidth(context, 380, inset: 128),
         child: Column(
@@ -108,7 +108,7 @@ Future<String?> choosePin(BuildContext context, {String current = ''}) {
           children: [
             const Text(
               'Set a 4 to 6 digit PIN. Categories marked as hidden will require it.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(

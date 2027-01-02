@@ -61,3 +61,33 @@ class PillButton extends StatelessWidget {
     );
   }
 }
+
+/// The same button for something a picture says on its own.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.size = 46,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: size, height: size),
+        style: IconButton.styleFrom(
+          backgroundColor: context.palette.surfaceRaised,
+          foregroundColor: Colors.white,
+          shape: const CircleBorder(),
+        ),
+        icon: Icon(icon, size: size * 0.46),
+      );
+}

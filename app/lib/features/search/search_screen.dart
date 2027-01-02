@@ -16,6 +16,7 @@ import '../../widgets/common.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/title_bar.dart';
+import '../live/guide_loader.dart';
 import '../live/live_screen.dart';
 import '../movies/movie_detail_screen.dart';
 import '../movies/movies_screen.dart';
@@ -49,6 +50,12 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Movie> _movies = const [];
   List<Series> _series = const [];
 
+  late final GuideLoader _guide = GuideLoader((streamId) async {
+    final playlist = _playlist;
+    if (playlist == null) return const [];
+    return getIt<ContentRepository>().shortEpg(playlist, streamId);
+  });
+
   Playlist? get _playlist => getIt<PlaylistRepository>().active;
 
   @override
@@ -62,6 +69,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
+    _guide.dispose();
     super.dispose();
   }
 
@@ -225,6 +233,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           onChannel: _playChannel,
                           onMovie: _openMovie,
                           onSeries: _openSeries,
+                          guide: _guide,
+                          isHidden: settings.isHidden,
                         ),
             ),
           ],

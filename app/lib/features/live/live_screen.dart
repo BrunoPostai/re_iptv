@@ -13,16 +13,14 @@ import '../../core/constants.dart';
 import '../../core/di/injector.dart';
 import '../../core/platform/window_class.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
 import '../../widgets/category_chips.dart';
-import '../../widgets/category_sidebar.dart';
+import '../../widgets/category_drawer.dart';
 import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
-import '../../widgets/media_grid.dart';
 import '../../widgets/pill_button.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
@@ -71,8 +69,6 @@ class _LiveBodyState extends State<_LiveBody> {
   List<EpgProgram> _epg = const [];
   bool _loadingEpg = false;
 
-  /// Opens the category drawer, which only exists when there is no room for a
-  /// sidebar beside the list.
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   /// Inline preview of the selected channel.
@@ -305,263 +301,236 @@ class _LiveBodyState extends State<_LiveBody> {
     final settings = context.watch<SettingsBloc>().state;
     final compact = WindowClass.of(context).isCompact;
 
-    // A phone gets one pane at a time, with the categories in a drawer. A window
-    // has the cards and the chosen channel side by side; the drawer is there for
-    // the categories its row of chips has no room for.
-    final heading = BlocBuilder<PlaylistBloc, PlaylistState>(
-      builder: (context, playlistState) => ScreenHeading(
-        title: 'Live Channels',
-        subtitle: playlistState.active?.name,
-      ),
-    );
-    final search = SearchField(
-      width: compact ? null : 250,
-      hint: settings.l10n.t('search_hint'),
-      onChanged: (value) => context.read<ContentBloc>().add(ContentQueryChanged(value)),
-    );
-    final sort = BlocBuilder<ContentBloc, ContentState>(
-      builder: (context, state) => SortDropdown(
-        value: state.sortType,
-        onChanged: (value) {
-          context.read<ContentBloc>().add(ContentSortChanged(value));
-          context.read<SettingsBloc>().add(SortTypeChanged(value));
-        },
-      ),
-    );
-    final reload = IconButton(
-      tooltip: 'Reload from server',
-      onPressed: () => context.read<ContentBloc>().add(const ContentRefreshed()),
-      icon: const Icon(Icons.refresh, color: AppColors.textMuted, size: 20),
-    );
-
     return BlocConsumer<ContentBloc, ContentState>(
       // With nothing saved the screen itself shows the error instead.
       listenWhen: (previous, current) =>
           previous.error != current.error && current.error != null && current.rows.isNotEmpty,
       listener: (context, _) => showRefreshFailed(context),
-      builder: (context, state) => PopScope(
-        // Back leaves the details page before it leaves the screen; the list is
-        // the default thing to return to.
-        canPop: !compact || _selected == null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _clearSelection();
-        },
-        child: Scaffold(
-          key: _scaffoldKey,
-          drawer: _categoryDrawer(state, settings.isHidden),
-          body: AppBackground(
-            image: settings.theme.background,
-            child: Column(
-              children: [
-                AppTitleBar(
-                  title: config.branding.windowTitle,
-                  logo: settings.theme.logoSmallFor(config.branding),
-                  onMenu: widget.onMenu,
-                  onBack: widget.onMenu == null
-                      ? () => Navigator.of(context).maybePop()
-                      : null,
-                  actions: [
-                    if (compact)
-                      IconButton(
-                        tooltip: 'Categories',
-                        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                        icon: const Icon(
-                          Icons.format_list_bulleted,
-                          color: AppColors.textMuted,
-                          size: 18,
-                        ),
+      builder: (context, state) {
+        final bloc = context.read<ContentBloc>();
+        void select(String id) => bloc.add(ContentCategorySelected(id));
+        final header = ScreenHeader(
+          heading: ScreenHeading(title: settings.l10n.t('live_tv')),
+          search: SearchField(
+            width: compact ? null : 250,
+            hint: settings.l10n.t('search_hint'),
+            onChanged: (value) => bloc.add(ContentQueryChanged(value)),
+          ),
+          controls: [
+            SortDropdown(
+              value: state.sortType,
+              onChanged: (value) {
+                bloc.add(ContentSortChanged(value));
+                context.read<SettingsBloc>().add(SortTypeChanged(value));
+              },
+            ),
+            IconButton(
+              tooltip: 'Reload from server',
+              onPressed: () => bloc.add(const ContentRefreshed()),
+              icon: Icon(Icons.refresh, color: context.palette.muted, size: 20),
+            ),
+          ],
+          chips: CategoryChips(
+            rows: state.rows,
+            selectedId: state.selectedCategoryId,
+            isHidden: settings.isHidden,
+            onSelected: select,
+            onMore: () => _scaffoldKey.currentState?.openDrawer(),
+          ),
+        );
+        return PopScope(
+          // Back closes the chosen channel before it leaves the screen; the list
+          // is the default thing to return to.
+          canPop: !compact || _selected == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _clearSelection();
+          },
+          child: Scaffold(
+            key: _scaffoldKey,
+            drawer: CategoryDrawer(
+              rows: state.rows,
+              selectedId: state.selectedCategoryId,
+              onSelected: select,
+              isHidden: settings.isHidden,
+            ),
+            body: AppBackground(
+              image: settings.theme.background,
+              child: Column(
+                children: [
+                  AppTitleBar(
+                    title: config.branding.windowTitle,
+                    logo: settings.theme.logoSmallFor(config.branding),
+                    onMenu: widget.onMenu,
+                    onBack:
+                        widget.onMenu == null ? () => Navigator.of(context).maybePop() : null,
+                  ),
+                  if (compact) ...[
+                    header,
+                    if (_selected != null) _chosenStrip(settings.isHidden),
+                    Expanded(child: _buildList(state)),
+                  ] else
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [header, Expanded(child: _buildCards(state))],
+                            ),
+                          ),
+                          _detailsPanel(hidden: settings.isHidden),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// The phone's chosen channel: its preview, what is on, and what to do about it,
+  /// in a strip that leaves the list most of the screen.
+  Widget _chosenStrip(bool Function(String id) hidden) {
+    final palette = context.palette;
+    final channel = _selected!;
+    final locked = hidden(channel.categoryId);
+    final at = _epg.indexWhere((program) => program.isNow);
+    final now = at < 0 ? null : _epg[at];
+    final next = at < 0 || at + 1 >= _epg.length ? null : _epg[at + 1];
+    final startOver = _startOverUrl(channel);
+    final quiet = TextStyle(color: palette.muted, fontSize: 13, fontWeight: FontWeight.w500);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 158,
+                child: _PreviewBox(
+                  channel: channel,
+                  preview: _preview,
+                  sequence: _previewSequence,
+                  locked: locked,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      channel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: quiet,
+                    ),
+                    Text(
+                      now == null
+                          ? (_loadingEpg ? 'Loading guide...' : 'Live now')
+                          : (now.title.isEmpty ? 'No title' : now.title),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (now != null) ...[
+                      const SizedBox(height: 3),
+                      Text('Until ${clockOf(now.end)}', style: quiet),
+                    ],
+                    if (next != null && next.title.isNotEmpty)
+                      Text(
+                        'Then ${next.title}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: quiet,
                       ),
                   ],
                 ),
-                if (compact) ...[
-                  // The heading keeps the sort order and reload button beside it
-                  // and the search box takes the line below.
-                  ScreenHeader(heading: heading, search: search, controls: [sort, reload]),
-                  if (_selected != null) _compactPreview(settings.isHidden),
-                  Expanded(child: _buildList(state)),
-                ] else
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _wall(
-                            state,
-                            settings.isHidden,
-                            title: settings.l10n.t('live_tv'),
-                            controls: [
-                              Flexible(child: search),
-                              const SizedBox(width: 10),
-                              sort,
-                              reload,
-                            ],
-                          ),
-                        ),
-                        _detailsPanel(hidden: settings.isHidden),
-                      ],
-                    ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The window's left side: heading, categories and the channel cards.
-  Widget _wall(
-    ContentState state,
-    bool Function(String id) hidden, {
-    required String title,
-    required List<Widget> controls,
-  }) {
-    final narrow = !WindowClass.of(context).isExpanded;
-    final inset = narrow ? 16.0 : 36.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, 0, 20, 0),
-          child: Row(
-            children: [
-              ScreenHeading(title: title),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: controls),
+              ),
+              IconButton(
+                tooltip: 'Close preview',
+                onPressed: _clearSelection,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                icon: Icon(Icons.close, size: 20, color: palette.muted),
               ),
             ],
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, 16, 20, 0),
-          child: CategoryChips(
-            rows: state.rows,
-            selectedId: state.selectedCategoryId,
-            isHidden: hidden,
-            onSelected: (id) => context.read<ContentBloc>().add(ContentCategorySelected(id)),
-            onMore: () => _scaffoldKey.currentState?.openDrawer(),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: PillButton(
+                  label: 'Watch',
+                  icon: Icons.play_arrow_rounded,
+                  primary: true,
+                  height: 44,
+                  onPressed: () => _play(channel),
+                ),
+              ),
+              if (startOver != null && startOver.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: PillButton(
+                    label: 'Start over',
+                    height: 44,
+                    onPressed: () => _startOver(channel, startOver),
+                  ),
+                ),
+              ],
+              if (_epg.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                RoundButton(
+                  icon: Icons.format_list_bulleted,
+                  tooltip: 'On this channel',
+                  size: 44,
+                  onPressed: () => _showGuide(channel),
+                ),
+              ],
+            ],
           ),
-        ),
-        Expanded(child: _buildCards(state, inset)),
-      ],
-    );
-  }
-
-  /// Every category, as a drawer.
-  Widget _categoryDrawer(ContentState state, bool Function(String id) hidden) {
-    // The sidebar's own colour is 80% opaque, which reads as glass beside a
-    // list and as the list showing through a drawer. The drawer gets a solid
-    // floor for it to sit on.
-    return Drawer(
-      backgroundColor: const Color(0xFF04080F),
-      child: SafeArea(
-        child: Builder(
-          builder: (drawerContext) => CategorySidebar(
-            width: double.infinity,
-            rows: state.rows,
-            selectedId: state.selectedCategoryId,
-            onSelected: (id) {
-              Navigator.pop(drawerContext);
-              context.read<ContentBloc>().add(ContentCategorySelected(id));
-            },
-            isHidden: hidden,
-          ),
-        ),
+        ],
       ),
     );
   }
 
-  /// The phone's inline preview: the selected channel and its guide in a short
-  /// strip above the list, so the channel list keeps most of the screen.
-  Widget _compactPreview(bool Function(String id) hidden) {
-    final channel = _selected!;
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: SizedBox(
-        height: 104,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 168,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: _PreviewBox(
-                      channel: channel,
-                      preview: _preview,
-                      sequence: _previewSequence,
-                      locked: hidden(channel.categoryId),
-                    ),
-                  ),
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child: IconButton(
-                      tooltip: 'Close preview',
-                      onPressed: _clearSelection,
-                      icon: const Icon(Icons.close, size: 15, color: Colors.white),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black.withValues(alpha: 0.5),
-                        minimumSize: const Size(26, 26),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          channel.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: palette.accent,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (channel.hasArchive)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2),
-                          child: Text(
-                            '${channel.archiveDuration}d',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                      TextButton.icon(
-                        onPressed: () => _play(channel),
-                        icon: const Icon(Icons.play_arrow, size: 16),
-                        label: const Text('Watch', style: TextStyle(fontSize: 11.5)),
-                        style: TextButton.styleFrom(
-                          foregroundColor: palette.accent,
-                          minimumSize: const Size(0, 28),
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: _GuideList(epg: _epg, loading: _loadingEpg),
-                  ),
-                ],
-              ),
-            ),
-          ],
+  /// The chosen channel's whole guide, over the phone's list.
+  void _showGuide(Channel channel) {
+    final epg = _epg;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionTitle(channel.name),
+              const SizedBox(height: 8),
+              Expanded(child: _GuideList(epg: epg, loading: false)),
+            ],
+          ),
         ),
       ),
     );
@@ -616,7 +585,8 @@ class _LiveBodyState extends State<_LiveBody> {
     return null;
   }
 
-  Widget _buildCards(ContentState state, double inset) {
+  Widget _buildCards(ContentState state) {
+    final inset = pageInset(context);
     final instead = _noChannels(state);
     if (instead != null) return instead;
     final isHidden = context.read<SettingsBloc>().state.isHidden;
@@ -652,31 +622,29 @@ class _LiveBodyState extends State<_LiveBody> {
   Widget _buildList(ContentState state) {
     final instead = _noChannels(state);
     if (instead != null) return instead;
+    final isHidden = context.read<SettingsBloc>().state.isHidden;
+    final height = ChannelCard.rowHeightOf(context);
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      key: PageStorageKey('channels-${state.selectedCategoryId}'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      itemExtent: height + 8,
       itemCount: state.channels.length,
       itemBuilder: (context, index) {
         final channel = state.channels[index];
-        return ChannelRow(
-          name: channel.name,
-          image: channel.icon,
-          number: channel.num == 0 ? index + 1 : channel.num,
-          selected: _selected?.streamId == channel.streamId,
-          locked: context.read<SettingsBloc>().state.isHidden(channel.categoryId),
-          favorite: state.favorites.contains('${channel.streamId}'),
-          onToggleFavorite: () =>
-              context.read<ContentBloc>().add(ContentFavoriteToggled(channel.streamId)),
-          onTap: () => _select(channel),
-          onLongPress: () => _play(channel),
-          trailing: channel.hasArchive
-              ? Padding(
-                  padding: EdgeInsets.only(right: 4),
-                  child: Tooltip(
-                    message: 'Catch up available',
-                    child: Icon(Icons.history, size: 15, color: AppPalette.of(context).accent),
-                  ),
-                )
-              : null,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ChannelCard.row(
+            key: ValueKey(channel.streamId),
+            channel: channel,
+            guide: _guide,
+            selected: _selected?.streamId == channel.streamId,
+            locked: isHidden(channel.categoryId),
+            favorite: state.favorites.contains('${channel.streamId}'),
+            onToggleFavorite: () =>
+                context.read<ContentBloc>().add(ContentFavoriteToggled(channel.streamId)),
+            onTap: () => _select(channel),
+            onLongPress: () => _play(channel),
+          ),
         );
       },
     );
@@ -792,7 +760,7 @@ class _DetailsPanel extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          Expanded(child: _GuideList(epg: epg, loading: loading, plain: true)),
+          Expanded(child: _GuideList(epg: epg, loading: loading)),
         ],
       ),
     );
@@ -887,7 +855,7 @@ class _PreviewBoxState extends State<_PreviewBox> {
         final unavailable = state.error != null || (_timedOut && !state.playing);
         final live = state.playing && !unavailable;
         return ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           child: AspectRatio(
             aspectRatio: 16 / 9,
             child: Stack(
@@ -946,7 +914,7 @@ class _OfflinePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(10),
       child: AspectRatio(
         aspectRatio: 16 / 9,
         child: Stack(
@@ -1023,23 +991,19 @@ class _PreviewButton extends StatelessWidget {
 
 /// Programme guide list, scrolled to whichever programme is on air.
 class _GuideList extends StatefulWidget {
-  const _GuideList({required this.epg, required this.loading, this.plain = false});
+  const _GuideList({required this.epg, required this.loading});
 
   final List<EpgProgram> epg;
   final bool loading;
-
-  /// Time and title on one line each, for the roomy column of a window, instead
-  /// of the phone strip's cards.
-  final bool plain;
 
   @override
   State<_GuideList> createState() => _GuideListState();
 }
 
 class _GuideListState extends State<_GuideList> {
-  /// Roughly one card plus its margin, used to reach the on-air row before the
-  /// list has laid it out.
-  double get _rowEstimate => widget.plain ? 38 : 72;
+  /// Roughly one row, used to reach the one on air before the list has laid it
+  /// out.
+  static const _rowEstimate = 38.0;
 
   final _controller = ScrollController();
   final _nowKey = GlobalKey();
@@ -1093,89 +1057,20 @@ class _GuideListState extends State<_GuideList> {
     final palette = context.palette;
     if (widget.loading) return const LoadingBlock();
     if (widget.epg.isEmpty) {
-      return const Text(
+      return Text(
         'No programme information available for this channel.',
-        style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+        style: TextStyle(color: palette.muted, fontSize: 14),
       );
     }
     return ListView.builder(
       controller: _controller,
       itemCount: widget.epg.length,
-      itemBuilder: (context, index) {
-        final program = widget.epg[index];
-        final now = program.isNow;
-        if (widget.plain) return _plainRow(palette, program, now: now);
-        return Container(
-          key: now ? _nowKey : null,
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            color: now
-                ? palette.accent.withValues(alpha: 0.28)
-                : Colors.black.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: now ? palette.accent : AppColors.divider),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    program.hasUsableTime
-                        ? '${_clock(program.start)} - ${_clock(program.end)}'
-                        : 'Time unavailable',
-                    style: TextStyle(
-                      color: now ? palette.accent : AppColors.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: now ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  if (now) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: AppColors.red,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      child: const Text(
-                        'NOW',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                program.title.isEmpty ? 'No title' : program.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-              ),
-              if (program.description.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  program.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
+      itemBuilder: (context, index) => _row(palette, widget.epg[index]),
     );
   }
 
-  Widget _plainRow(AppPalette palette, EpgProgram program, {required bool now}) {
+  Widget _row(AppPalette palette, EpgProgram program) {
+    final now = program.isNow;
     final style = TextStyle(
       color: now ? Colors.white : palette.muted,
       fontSize: 14,
@@ -1191,7 +1086,7 @@ class _GuideListState extends State<_GuideList> {
           SizedBox(
             width: 56,
             child: Text(
-              program.hasUsableTime ? _clock(program.start) : '--:--',
+              program.hasUsableTime ? clockOf(program.start) : '--:--',
               style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),
@@ -1214,6 +1109,4 @@ class _GuideListState extends State<_GuideList> {
       child: row,
     );
   }
-
-  static String _clock(DateTime date) => '${twoDigits(date.hour)}:${twoDigits(date.minute)}';
 }

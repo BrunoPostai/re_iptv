@@ -25,7 +25,22 @@ String formatDuration(Duration duration) {
 }
 
 String formatMinutes(int minutes) =>
-    minutes >= 60 ? '${minutes ~/ 60}h ${minutes % 60}m' : '${minutes}m';
+    switch ((minutes ~/ 60, minutes % 60)) {
+      (0, final m) => '${m}m',
+      (final h, 0) => '${h}h',
+      (final h, final m) => '${h}h ${m}m',
+    };
+
+/// A provider's `02:06:00` as `2h 6m`. Anything else is left as it was sent.
+String formatLength(String raw) {
+  final parts = RegExp(r'^(\d+):(\d{1,2}):(\d{1,2})$').firstMatch(raw.trim());
+  if (parts == null) return raw;
+  final minutes = int.parse(parts[1]!) * 60 + int.parse(parts[2]!);
+  return minutes == 0 ? raw : formatMinutes(minutes);
+}
+
+/// The year in a release date, however the provider writes the rest of it.
+String? yearOf(String releaseDate) => RegExp(r'\d{4}').stringMatch(releaseDate);
 
 String twoDigits(int value) => value.toString().padLeft(2, '0');
 

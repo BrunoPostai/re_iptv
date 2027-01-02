@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/platform/window_class.dart';
 import '../../data/models/models.dart';
 import '../../data/sources/playlist_source.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media_grid.dart';
+import '../../widgets/shelf.dart';
 
-/// The phone catalogue: a continue-watching shelf and one horizontal poster row
-/// per category, with "See all" handing the category back to the grid.
+/// A catalogue as shelves: what was started, then one row of posters per category,
+/// with "See all" handing the category to the grid.
 class CatalogueShelves extends StatelessWidget {
   const CatalogueShelves({
     super.key,
@@ -19,6 +20,7 @@ class CatalogueShelves extends StatelessWidget {
     required this.onMovie,
     required this.onSeries,
     required this.onSeeAll,
+    this.isHidden,
   });
 
   final ContentKind kind;
@@ -30,158 +32,107 @@ class CatalogueShelves extends StatelessWidget {
   final ValueChanged<Series> onSeries;
   final ValueChanged<Category> onSeeAll;
 
-  @override
-  Widget build(BuildContext context) {
-    final continueCards = _continueCards();
-    final shelves = <(Category, List<Widget>)>[];
-    for (final category in categories) {
-      final cards = <Widget>[
-        if (kind == ContentKind.movie)
-          for (final movie in movies.where((m) => m.categoryId == category.id))
-            _card(
-              movie.name,
-              movie.icon,
-              movie.rating5Based,
-              null,
-              () => onMovie(movie),
-            ),
-        if (kind == ContentKind.series)
-          for (final item in series.where((s) => s.categoryId == category.id))
-            _card(
-              item.name,
-              item.cover,
-              item.rating5Based,
-              null,
-              () => onSeries(item),
-            ),
-      ];
-      if (cards.isNotEmpty) shelves.add((category, cards));
-    }
+  /// Categories that ask for a PIN are not put on show; they stay on the list of
+  /// categories.
+  final bool Function(String categoryId)? isHidden;
 
-    if (shelves.isEmpty && continueCards.isEmpty) {
+  /// The most a shelf carries. "See all" has the rest.
+  static const _perShelf = 30;
+
+  @override
+  Widget build(BuildContext context) => kind == ContentKind.movie
+      ? _shelves<Movie>(
+          context,
+          movies,
+          category: (movie) => movie.categoryId,
+          startedId: (movie) => '${movie.streamId}',
+          progressId: (item) => item.id,
+          card: (movie, progress) => PosterCard(
+            title: movie.name,
+            image: movie.icon,
+            progress: progress,
+            onTap: () => onMovie(movie),
+          ),
+        )
+      : _shelves<Series>(
+          context,
+          series,
+          category: (item) => item.categoryId,
+          startedId: (item) => '${item.seriesId}',
+          progressId: (item) => '${item.parentId}',
+          card: (item, progress) => PosterCard(
+            title: item.name,
+            image: item.cover,
+            progress: progress,
+            onTap: () => onSeries(item),
+          ),
+        );
+
+  Widget _shelves<T>(
+    BuildContext context,
+    List<T> items, {
+    required String Function(T) category,
+    required String Function(T) startedId,
+    required String Function(WatchProgress) progressId,
+    required PosterCard Function(T, double? progress) card,
+  }) {
+    final byCategory = <String, List<T>>{};
+    final byId = <String, T>{};
+    final started = {for (final item in progress.reversed) progressId(item): item.percent};
+    for (final item in items) {
+      if (isHidden?.call(category(item)) ?? false) continue;
+      byCategory.putIfAbsent(category(item), () => []).add(item);
+      if (started.containsKey(startedId(item))) byId[startedId(item)] = item;
+    }
+    // Several started episodes are one series, placed by the latest of them.
+    final carryOn = [for (final id in {for (final p in progress) progressId(p)}) ?byId[id]];
+
+    final shelves = <(String, List<T>, VoidCallback?)>[
+      if (carryOn.isNotEmpty) ('Continue watching', carryOn, null),
+      for (final entry in categories)
+        if (byCategory.remove(entry.id) case final filed?)
+          (entry.name, filed, () => onSeeAll(entry)),
+    ];
+    // What the provider files under a category it does not list.
+    final rest = [for (final filed in byCategory.values) ...filed];
+    if (rest.isNotEmpty) shelves.add(('Other', rest, null));
+
+    if (shelves.isEmpty) {
       return const EmptyBlock(
         message: 'No content in this catalogue yet.',
         icon: Icons.movie_outlined,
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-      children: [
-        if (continueCards.isNotEmpty)
-          _shelf(context, 'Continue watching', continueCards, null),
-        // A provider can expose hundreds of categories; the first dozen that
-        // actually carry titles are enough for a landing shelf.
-        for (final shelf in shelves.take(12))
-          _shelf(context, shelf.$1.name, shelf.$2, () => onSeeAll(shelf.$1)),
-      ],
-    );
-  }
-
-  List<Widget> _continueCards() {
-    final cards = <Widget>[];
-    if (kind == ContentKind.movie) {
-      for (final item in progress) {
-        for (final movie in movies) {
-          if ('${movie.streamId}' == item.id) {
-            cards.add(_card(
-              movie.name,
-              movie.icon,
-              movie.rating5Based,
-              item.percent,
-              () => onMovie(movie),
-            ));
-            break;
-          }
-        }
-      }
-    } else if (kind == ContentKind.series) {
-      for (final item in progress) {
-        for (final seriesItem in series) {
-          if (seriesItem.seriesId == item.parentId) {
-            cards.add(_card(
-              seriesItem.name,
-              seriesItem.cover,
-              seriesItem.rating5Based,
-              item.percent,
-              () => onSeries(seriesItem),
-            ));
-            break;
-          }
-        }
-      }
-    }
-    return cards;
-  }
-
-  Widget _shelf(
-    BuildContext context,
-    String title,
-    List<Widget> cards,
-    VoidCallback? onSeeAll,
-  ) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: palette.accent,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                  ),
-                ),
+    final compact = WindowClass.of(context).isCompact;
+    final width = PosterCard.widthIn(context);
+    return ListView.builder(
+      key: const PageStorageKey('shelves'),
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: shelves.length,
+      itemBuilder: (context, index) {
+        final (title, filed, seeAll) = shelves[index];
+        return Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Shelf(
+            key: ValueKey(title),
+            title: title,
+            inset: pageInset(context),
+            gap: compact ? 12 : 14,
+            height: PosterCard.heightFor(context, width),
+            onSeeAll: seeAll,
+            itemCount: seeAll == null ? filed.length : filed.length.clamp(0, _perShelf),
+            itemBuilder: (_, i) => SizedBox(
+              width: width,
+              child: card(
+                filed[i],
+                // Elsewhere too, so that a started film is known when met again.
+                started[startedId(filed[i])],
               ),
-              if (onSeeAll != null)
-                TextButton(
-                  onPressed: onSeeAll,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: Text(
-                    'See all',
-                    style: TextStyle(color: palette.accent, fontSize: 11.5),
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
-        SizedBox(
-          height: 182,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: cards.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, index) => SizedBox(width: 104, child: cards[index]),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _card(
-    String title,
-    String image,
-    double rating,
-    double? progress,
-    VoidCallback onTap,
-  ) {
-    return PosterCard(
-      title: title,
-      image: image,
-      rating: rating > 0 ? rating : null,
-      progress: progress,
-      onTap: onTap,
+        );
+      },
     );
   }
 }

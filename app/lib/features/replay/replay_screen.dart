@@ -12,9 +12,11 @@ import '../../data/models/models.dart';
 import '../../data/repositories/content_repository.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/playlist_source.dart';
-import '../../widgets/category_sidebar.dart';
+import '../../widgets/category_chips.dart';
+import '../../widgets/category_drawer.dart';
+import '../../widgets/channel_card.dart';
 import '../../widgets/common.dart';
-import '../../widgets/media_grid.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/pin_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/title_bar.dart';
@@ -52,8 +54,6 @@ class _ReplayBodyState extends State<_ReplayBody> {
   List<EpgProgram> _epg = const [];
   bool _loadingEpg = false;
 
-  /// Opens the category drawer, which only exists when there is no room for a
-  /// sidebar beside the list.
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool get _hasArchive => _selected?.hasArchive ?? false;
@@ -119,139 +119,129 @@ class _ReplayBodyState extends State<_ReplayBody> {
   Widget build(BuildContext context) {
     final config = getIt<AppConfig>();
     final settings = context.watch<SettingsBloc>().state;
-    final window = _selected?.archiveDuration ?? 7;
     final compact = WindowClass.of(context).isCompact;
 
-    final panel = _ReplayPanel(
-      width: compact ? null : 320,
-      channel: _selected,
-      date: _date,
-      time: _time,
-      duration: _duration,
-      maxDays: window,
-      onDate: (value) => setState(() => _date = value),
-      onTime: (value) => setState(() => _time = value),
-      onDuration: (value) => setState(() => _duration = value),
-      onPlay: _hasArchive ? () => _play() : null,
-    );
-
-    final timeline = _selected == null
-        ? null
-        : _ReplayTimeline(
-            channel: _selected!,
-            epg: _epg,
-            loadingEpg: _loadingEpg,
-            date: _date,
-            time: _time,
-            duration: _duration,
-            maxDays: window,
-            onDate: (value) => setState(() => _date = value),
-            onTime: (value) => setState(() => _time = value),
-            onDuration: (value) => setState(() => _duration = value),
-            onPlay: _hasArchive ? () => _play() : null,
-            onPlayProgram: (program) => _play(
-              start: program.start,
-              duration: program.end.difference(program.start).inMinutes.clamp(1, 240),
-            ),
-            onClose: () => setState(() => _selected = null),
-          );
+    Widget picker(Channel channel) => _ReplayPicker(
+          // Another channel starts at the top of its own day.
+          key: ValueKey(channel.streamId),
+          channel: channel,
+          epg: _epg,
+          loadingEpg: _loadingEpg,
+          date: _date,
+          time: _time,
+          duration: _duration,
+          onDate: (value) => setState(() => _date = value),
+          onTime: (value) => setState(() => _time = value),
+          onDuration: (value) => setState(() => _duration = value),
+          onPlay: _hasArchive ? () => _play() : null,
+          onPlayProgram: (program) => _play(
+            start: program.start,
+            duration: program.end.difference(program.start).inMinutes.clamp(1, 240),
+          ),
+          onClose: compact ? () => setState(() => _selected = null) : null,
+        );
 
     return BlocBuilder<ContentBloc, ContentState>(
-      builder: (context, state) => PopScope(
-        // A phone shows the picker as the page, so back returns to the list of
-        // catch-up channels before it leaves the screen.
-        canPop: !compact || _selected == null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) setState(() => _selected = null);
-        },
-        child: Scaffold(
-          key: _scaffoldKey,
-          drawer: compact
-              ? Drawer(
-                  // The sidebar's own colour is 80% opaque, which reads as glass
-                  // beside a list and as the list behind it showing through a
-                  // drawer; the drawer gets a solid floor to sit on.
-                  backgroundColor: const Color(0xFF04080F),
-                  child: SafeArea(
-                    child: Builder(
-                      builder: (drawerContext) => CategorySidebar(
-                        width: double.infinity,
-                        rows: state.rows,
-                        selectedId: state.selectedCategoryId,
-                        onSelected: (id) {
-                          Navigator.pop(drawerContext);
-                          context.read<ContentBloc>().add(ContentCategorySelected(id));
-                        },
-                        isHidden: settings.isHidden,
-                      ),
-                    ),
+      builder: (context, state) {
+        final bloc = context.read<ContentBloc>();
+        void select(String id) => bloc.add(ContentCategorySelected(id));
+        final selected = _selected;
+        final list = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              heading: ScreenHeading(title: settings.l10n.t('replay')),
+              search: SearchField(
+                width: compact ? null : 250,
+                hint: settings.l10n.t('search_hint'),
+                onChanged: (value) => bloc.add(ContentQueryChanged(value)),
+              ),
+              chips: CategoryChips(
+                rows: state.rows,
+                selectedId: state.selectedCategoryId,
+                isHidden: settings.isHidden,
+                onSelected: select,
+                onMore: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
+            ),
+            Expanded(child: _channels(state, settings.isHidden, compact: compact)),
+          ],
+        );
+        return PopScope(
+          // A phone shows the picker as the page, so back returns to the list of
+          // channels before it leaves the screen.
+          canPop: !compact || selected == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _selected = null);
+          },
+          child: Scaffold(
+            key: _scaffoldKey,
+            drawer: CategoryDrawer(
+              rows: state.rows,
+              selectedId: state.selectedCategoryId,
+              onSelected: select,
+              isHidden: settings.isHidden,
+            ),
+            body: AppBackground(
+              image: settings.theme.background,
+              child: Column(
+                children: [
+                  AppTitleBar(
+                    title: config.branding.windowTitle,
+                    logo: settings.theme.logoSmallFor(config.branding),
+                    onBack: () {
+                      if (compact && selected != null) {
+                        setState(() => _selected = null);
+                        return;
+                      }
+                      Navigator.of(context).maybePop();
+                    },
                   ),
-                )
-              : null,
-          body: AppBackground(
-            image: settings.theme.background,
-            child: Column(
-              children: [
-                AppTitleBar(
-                  title: config.branding.windowTitle,
-                  logo: settings.theme.logoSmallFor(config.branding),
-                  onBack: () {
-                    if (compact && _selected != null) {
-                      setState(() => _selected = null);
-                      return;
-                    }
-                    Navigator.of(context).maybePop();
-                  },
-                  actions: [
-                    if (compact)
-                      IconButton(
-                        tooltip: 'Categories',
-                        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                        icon: const Icon(
-                          Icons.format_list_bulleted,
-                          color: AppColors.textMuted,
-                          size: 18,
-                        ),
-                      ),
-                  ],
-                ),
-                ScreenHeader(
-                  heading: const ScreenHeading(title: 'Catch Up'),
-                  search: SearchField(
-                    width: compact ? null : 250,
-                    hint: settings.l10n.t('search_hint'),
-                    onChanged: (value) =>
-                        context.read<ContentBloc>().add(ContentQueryChanged(value)),
+                  Expanded(
+                    child: compact
+                        // Kept under the picker, so that going back finds the
+                        // search and the place in the list.
+                        ? IndexedStack(
+                            index: selected == null ? 0 : 1,
+                            sizing: StackFit.expand,
+                            children: [
+                              list,
+                              if (selected == null)
+                                const SizedBox.shrink()
+                              else
+                                picker(selected),
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: list),
+                              SizedBox(
+                                width: WindowClass.of(context).isExpanded ? 380 : 320,
+                                child: selected == null
+                                    ? const EmptyBlock(
+                                        message: 'Pick a channel to see what you can replay.',
+                                        icon: Icons.history,
+                                      )
+                                    : picker(selected),
+                              ),
+                            ],
+                          ),
                   ),
-                ),
-                Expanded(
-                  child: compact
-                      ? (_selected == null ? _buildChannelList(state) : timeline!)
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            CategorySidebar(
-                              rows: state.rows,
-                              selectedId: state.selectedCategoryId,
-                              onSelected: (id) => context
-                                  .read<ContentBloc>()
-                                  .add(ContentCategorySelected(id)),
-                              isHidden: settings.isHidden,
-                            ),
-                            Expanded(child: _buildChannelList(state)),
-                            panel,
-                          ],
-                        ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildChannelList(ContentState state) {
+  Widget _channels(
+    ContentState state,
+    bool Function(String id) isHidden, {
+    required bool compact,
+  }) {
     if (state.loading && state.rows.isEmpty) {
       return const LoadingBlock(message: 'Loading channels...');
     }
@@ -263,42 +253,65 @@ class _ReplayBodyState extends State<_ReplayBody> {
     }
     final archived = state.channels.where((c) => c.hasArchive).toList();
     if (archived.isEmpty) {
-      return const EmptyBlock(
-        message: 'No catch-up channels for this playlist.',
+      return EmptyBlock(
+        message: state.query.trim().isEmpty &&
+                state.selectedCategoryId == ContentState.allCategoryId
+            ? 'No channel in this playlist can be replayed.'
+            : 'No channel here can be replayed.',
         icon: Icons.history_toggle_off,
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: archived.length,
-      itemBuilder: (context, index) {
-        final channel = archived[index];
-        return ChannelRow(
-          name: channel.name,
-          image: channel.icon,
-          number: channel.num == 0 ? index + 1 : channel.num,
-          onTap: () => _selectChannel(channel),
-          trailing: Text(
-            '${channel.archiveDuration}d',
-            style: TextStyle(color: AppPalette.of(context).accent, fontSize: 11),
+    String note(Channel channel) =>
+        channel.archiveDuration == 1 ? 'The last day' : 'The last ${channel.archiveDuration} days';
+    if (compact) {
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        itemExtent: textRoom(context, 62) + 8,
+        itemCount: archived.length,
+        itemBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ChannelCard.row(
+            channel: archived[index],
+            guide: null,
+            note: note(archived[index]),
+            locked: isHidden(archived[index].categoryId),
+            onTap: () => _selectChannel(archived[index]),
           ),
-        );
-      },
+        ),
+      );
+    }
+    return GridView.builder(
+      key: PageStorageKey('replay-${state.selectedCategoryId}'),
+      padding: EdgeInsets.fromLTRB(pageInset(context), 18, 20, 24),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 272,
+        mainAxisExtent: ChannelCard.noteHeightOf(context),
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 14,
+      ),
+      itemCount: archived.length,
+      itemBuilder: (context, index) => ChannelCard(
+        channel: archived[index],
+        guide: null,
+        note: note(archived[index]),
+        selected: _selected?.streamId == archived[index].streamId,
+        locked: isHidden(archived[index].categoryId),
+        onTap: () => _selectChannel(archived[index]),
+      ),
     );
   }
 }
 
-/// The phone catch-up page: one channel, its last days as chips, and the
-/// programme timeline for today.
-class _ReplayTimeline extends StatelessWidget {
-  const _ReplayTimeline({
+/// One channel's last days, and what it showed on the chosen one.
+class _ReplayPicker extends StatelessWidget {
+  const _ReplayPicker({
+    super.key,
     required this.channel,
     required this.epg,
     required this.loadingEpg,
     required this.date,
     required this.time,
     required this.duration,
-    required this.maxDays,
     required this.onDate,
     required this.onTime,
     required this.onDuration,
@@ -313,299 +326,105 @@ class _ReplayTimeline extends StatelessWidget {
   final DateTime date;
   final TimeOfDay time;
   final int duration;
-  final int maxDays;
   final ValueChanged<DateTime> onDate;
   final ValueChanged<TimeOfDay> onTime;
   final ValueChanged<int> onDuration;
   final VoidCallback? onPlay;
   final ValueChanged<EpgProgram> onPlayProgram;
-  final VoidCallback onClose;
+
+  /// Back to the channels. Null beside them.
+  final VoidCallback? onClose;
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static String _weekday(int weekday) =>
-      const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1];
-
-  static String _hhmm(DateTime value) =>
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     final days = [
-      for (var i = 0; i < maxDays.clamp(1, 7); i++)
-        DateTime(now.year, now.month, now.day).subtract(Duration(days: i)),
+      for (var i = 0; i < channel.archiveDuration.clamp(1, 60); i++)
+        DateTime(now.year, now.month, now.day - i),
     ];
-    final isToday = _sameDay(date, today);
-    final programmes = epg.where((program) => _sameDay(program.start, date)).toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
+    final isToday = _sameDay(date, now);
+    // What has not begun cannot be replayed yet.
+    final programmes = epg
+        .where((program) =>
+            program.start.isBefore(now) &&
+            // Today takes in what ran past midnight.
+            (_sameDay(program.start, date) || isToday && program.end.isAfter(days.first)))
+        .toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+    final inset = onClose == null ? 20.0 : 16.0;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.only(top: 8, bottom: 24),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    channel.name,
-                    style: TextStyle(
-                      color: palette.accent,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Last ${maxDays.clamp(1, 7)} days · catch-up available for ${channel.archiveDuration} days',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: onClose,
-              style: TextButton.styleFrom(foregroundColor: palette.accent),
-              child: const Text('Channels', style: TextStyle(fontSize: 12)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 56,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: days.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (_, index) {
-              final day = days[index];
-              final selected = _sameDay(day, date);
-              final label = index == 0
-                  ? 'Today'
-                  : index == 1
-                      ? 'Yesterday'
-                      : _weekday(day.weekday);
-              return GestureDetector(
-                onTap: () => onDate(day),
-                child: Container(
-                  width: 64,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? palette.accent.withValues(alpha: 0.16)
-                        : Colors.black.withValues(alpha: 0.22),
-                    border: Border.all(
-                      color: selected ? palette.accent : AppColors.divider,
-                    ),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: selected ? palette.accent : AppColors.textMuted,
-                          fontSize: 9.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${day.day}',
-                        style: TextStyle(
-                          color: selected ? palette.accent : AppColors.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (isToday && loadingEpg)
-          const LoadingBlock(message: 'Loading guide...')
-        else if (programmes.isNotEmpty) ...[
-          Text(
-            'PROGRAMMES',
-            style: TextStyle(
-              color: palette.accent,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final program in programmes) _programme(context, program),
-          const Divider(height: 28, color: AppColors.divider),
-          Row(
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Row(
             children: [
-              const Text('Different start time', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: () => _pickTime(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.divider),
-                  minimumSize: const Size(0, 32),
+              Expanded(
+                child: Text(
+                  channel.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-                child: Text(time.format(context), style: const TextStyle(fontSize: 11.5)),
               ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: onPlay,
-                icon: const Icon(Icons.play_arrow, size: 17),
-                label: const Text('Play', style: TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(foregroundColor: palette.accent),
-              ),
+              if (onClose != null) PillButton(label: 'Channels', height: 40, onPressed: onClose),
             ],
           ),
-        ] else
-          _manual(context, isToday: isToday),
-      ],
-    );
-  }
-
-  Widget _programme(BuildContext context, EpgProgram program) {
-    final palette = context.palette;
-    final minutes = program.end.difference(program.start).inMinutes;
-    return GestureDetector(
-      onTap: () => onPlayProgram(program),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: program.isNow
-              ? palette.accent.withValues(alpha: 0.12)
-              : Colors.black.withValues(alpha: 0.2),
-          border: Border.all(
-            color: program.isNow ? palette.accent : AppColors.divider,
-          ),
-          borderRadius: BorderRadius.circular(5),
         ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 48,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _hhmm(program.start),
-                    style: TextStyle(
-                      color: palette.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    _hhmm(program.end),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
-                  ),
-                ],
-              ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            itemCount: days.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, index) => PillChip(
+              label: switch (index) {
+                0 => 'Today',
+                1 => 'Yesterday',
+                _ => '${_weekdays[days[index].weekday - 1]} ${days[index].day}',
+              },
+              selected: _sameDay(days[index], date),
+              onTap: () => onDate(days[index]),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    program.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (program.description.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        program.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              formatMinutes(minutes),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.play_circle_outline, size: 20, color: palette.accent),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _manual(BuildContext context, {required bool isToday}) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.2),
-            border: Border.all(color: AppColors.divider),
-            borderRadius: BorderRadius.circular(6),
           ),
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                isToday
-                    ? 'No programme guide for this channel. Choose a start time.'
-                    : 'The guide is only available for today. Choose a start time for this day.',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () => _pickTime(context),
-                icon: const Icon(Icons.schedule, size: 15),
-                label: Text('Start at ${time.format(context)}', style: const TextStyle(fontSize: 12)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.divider),
+              if (isToday && loadingEpg)
+                const LoadingBlock(message: 'Loading guide...')
+              else if (programmes.isNotEmpty) ...[
+                for (final program in programmes) _programme(palette, program),
+                const SizedBox(height: 14),
+                const SectionTitle('Another time'),
+                const SizedBox(height: 10),
+              ] else ...[
+                Text(
+                  isToday
+                      ? 'There is no guide for today. Choose when to start.'
+                      : 'The guide only covers today. Choose when to start on this day.',
+                  style: TextStyle(color: palette.muted, fontSize: 14),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Duration ${formatMinutes(duration)}',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-              Slider(
-                value: duration.toDouble(),
-                min: 15,
-                max: 240,
-                divisions: (240 - 15) ~/ 15,
-                label: formatMinutes(duration),
-                activeColor: palette.accent,
-                inactiveColor: Colors.white24,
-                onChanged: (value) => onDuration(value.round()),
-              ),
-              const SizedBox(height: 4),
-              AccentButton(
-                label: 'Play catch-up',
-                icon: Icons.play_arrow,
-                onPressed: onPlay,
-              ),
+                const SizedBox(height: 14),
+              ],
+              _manual(context),
             ],
           ),
         ),
@@ -613,144 +432,116 @@ class _ReplayTimeline extends StatelessWidget {
     );
   }
 
-  Future<void> _pickTime(BuildContext context) async {
-    final picked = await showTimePicker(context: context, initialTime: time);
-    if (picked != null) onTime(picked);
-  }
-}
-
-class _ReplayPanel extends StatelessWidget {
-  const _ReplayPanel({
-    required this.channel,
-    required this.date,
-    required this.time,
-    required this.duration,
-    required this.maxDays,
-    required this.onDate,
-    required this.onTime,
-    required this.onDuration,
-    required this.onPlay,
-    this.width = 320,
-  });
-
-  /// A fixed column beside the channel list, or null to fill the page.
-  final double? width;
-  final Channel? channel;
-  final DateTime date;
-  final TimeOfDay time;
-  final int duration;
-  final int maxDays;
-  final ValueChanged<DateTime> onDate;
-  final ValueChanged<TimeOfDay> onTime;
-  final ValueChanged<int> onDuration;
-  final VoidCallback? onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: width,
-      decoration: BoxDecoration(
-        color: palette.sidebar,
-        border: width == null
-            ? null
-            : const Border(left: BorderSide(color: AppColors.divider)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'CATCH UP',
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (channel == null)
-              const Text(
-                'Select a channel with a catch-up icon to replay a past programme.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-              )
-            else ...[
-              Text(
-                channel!.name,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Available for ${channel!.archiveDuration} days',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-              ),
-              const Divider(height: 26, color: AppColors.divider),
-              const Text('Start', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              const SizedBox(height: 6),
-              Row(
+  Widget _programme(AppPalette palette, EpgProgram program) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onPlayProgram(program),
+            hoverColor: palette.surfaceRaised,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+              child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_today, size: 14),
-                      label: Text(formatDate(date), style: const TextStyle(fontSize: 12)),
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: date,
-                          firstDate: DateTime.now().subtract(Duration(days: maxDays.clamp(1, 60))),
-                          lastDate: DateTime.now(),
-                        );
-                        if (picked != null) onDate(picked);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.divider),
+                  SizedBox(
+                    width: 52,
+                    child: Text(
+                      clockOf(program.start),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          program.title.isEmpty ? 'No title' : program.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          program.isNow
+                              ? 'On now, from the start'
+                              : formatMinutes(program.end.difference(program.start).inMinutes),
+                          style: TextStyle(color: palette.muted, fontSize: 13),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.schedule, size: 14),
-                      label: Text(
-                        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onPressed: () async {
-                        final picked = await showTimePicker(context: context, initialTime: time);
-                        if (picked != null) onTime(picked);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.divider),
-                      ),
-                    ),
-                  ),
+                  Icon(Icons.play_arrow_rounded, size: 24, color: palette.muted),
                 ],
               ),
-              const SizedBox(height: 18),
-              const Text('Duration', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              Slider(
-                value: duration.toDouble(),
-                min: 15,
-                max: 240,
-                divisions: (240 - 15) ~/ 15,
-                label: formatMinutes(duration),
-                activeColor: palette.accent,
-                inactiveColor: Colors.white24,
-                onChanged: (value) => onDuration(value.round()),
-              ),
-              Text(
-                formatMinutes(duration),
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-              ),
-              const SizedBox(height: 18),
-              AccentButton(label: 'Play catch up', icon: Icons.play_arrow, onPressed: onPlay),
-            ],
-          ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _manual(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PillButton(
+            label: 'Start at ${clockOf(DateTime(2000, 1, 1, time.hour, time.minute))}',
+            icon: Icons.schedule,
+            onPressed: () async {
+              final picked = await showTimePicker(context: context, initialTime: time);
+              if (picked != null) onTime(picked);
+            },
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Play for ${formatMinutes(duration)}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Slider(
+            value: duration.toDouble(),
+            min: 15,
+            max: 240,
+            divisions: (240 - 15) ~/ 15,
+            label: formatMinutes(duration),
+            activeColor: palette.accent,
+            inactiveColor: palette.surfaceRaised,
+            onChanged: (value) => onDuration(value.round()),
+          ),
+          const SizedBox(height: 4),
+          PillButton(
+            label: 'Play',
+            icon: Icons.play_arrow_rounded,
+            primary: true,
+            onPressed: onPlay,
+          ),
+        ],
       ),
     );
   }
